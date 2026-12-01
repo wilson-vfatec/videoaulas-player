@@ -1,0 +1,216 @@
+// videoaulas.online: aba "Recomendado" da biblioteca, no estilo do Plex.
+// Fileiras de miniaturas 16:9: Continuar assistindo, Adicionado recentemente, Videos nao assistidos.
+import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/episode_model.dart';
+import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/fladder_image.dart';
+import 'package:fladder/widgets/shared/horizontal_list.dart';
+
+class PlexRowData {
+  final String label;
+  final List<ItemBaseModel> items;
+  const PlexRowData(this.label, this.items);
+}
+
+final plexLibraryRowsProvider = FutureProvider.autoDispose.family<List<PlexRowData>, (String, String)>((ref, args) async {
+  final (parentId, libraryName) = args;
+  final api = ref.read(jellyApiProvider);
+  const kinds = [BaseItemKind.episode, BaseItemKind.movie];
+  const fields = [ItemFields.primaryimageaspectratio, ItemFields.overview];
+  const images = [ImageType.primary, ImageType.thumb];
+
+  Future<List<ItemBaseModel>> load({List<ItemFilter>? filters, required List<ItemSortBy> sortBy, SortOrder order = SortOrder.ascending}) async {
+    final resp = await api.api.usersUserIdItemsGet(
+      userId: api.account?.id,
+      parentId: parentId,
+      recursive: true,
+      includeItemTypes: kinds,
+      sortBy: sortBy,
+      sortOrder: [order],
+      filters: filters,
+      limit: 24,
+      fields: fields,
+      enableUserData: true,
+      enableImageTypes: images,
+      imageTypeLimit: 1,
+    );
+    return resp.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
+  }
+
+  Future<List<ItemBaseModel>> nextUp() async {
+    final resp = await api.showsNextUpGet(
+      parentId: parentId,
+      limit: 24,
+      fields: fields,
+      enableUserData: true,
+      enableImageTypes: images,
+      imageTypeLimit: 1,
+    );
+    return resp.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
+  }
+
+  final results = await Future.wait([
+    load(filters: [ItemFilter.isresumable], sortBy: [ItemSortBy.dateplayed], order: SortOrder.descending),
+    nextUp(),
+    load(sortBy: [ItemSortBy.datecreated, ItemSortBy.sortname], order: SortOrder.descending),
+    load(filters: [ItemFilter.isunplayed], sortBy: [ItemSortBy.seriessortname, ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname]),
+  ]);
+  return [
+    PlexRowData('Continuar assistindo', results[0]),
+    PlexRowData('Próximas aulas', results[1]),
+    PlexRowData('Adicionado recentemente em $libraryName', results[2]),
+    PlexRowData('Vídeos não assistidos', results[3]),
+  ].where((r) => r.items.isNotEmpty).toList();
+});
+
+/// Cabecalho da biblioteca: titulo a esquerda, abas Recomendado | Biblioteca no centro.
+class PlexLibraryHeader extends StatelessWidget {
+  final String title;
+  final bool recommended;
+  final ValueChanged<bool> onChanged;
+  const PlexLibraryHeader({required this.title, required this.recommended, required this.onChanged, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    Widget tab(String label, bool selected, VoidCallback onTap) => InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: selected ? cs.primary : Colors.transparent, width: 2)),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? cs.primary : cs.onSurfaceVariant,
+                )),
+          ),
+        );
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: AdaptiveLayout.of(context).sideBarWidth + 24, end: 24, top: 8, bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: cs.onSurface)),
+          ),
+          tab('Recomendado', recommended, () => onChanged(true)),
+          const SizedBox(width: 12),
+          tab('Biblioteca', !recommended, () => onChanged(false)),
+          const Expanded(child: SizedBox()),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lista de fileiras (slivers) da aba Recomendado.
+class PlexLibraryRows extends ConsumerWidget {
+  final String parentId;
+  final String libraryName;
+  const PlexLibraryRows({required this.parentId, required this.libraryName, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rows = ref.watch(plexLibraryRowsProvider((parentId, libraryName)));
+    final start = AdaptiveLayout.of(context).sideBarWidth + 24;
+    return rows.when(
+      loading: () => const SliverFillRemaining(child: Center(child: CircularProgressIndicator())),
+      error: (e, _) => SliverFillRemaining(child: Center(child: Text('Não foi possível carregar: $e'))),
+      data: (rows) => rows.isEmpty
+          ? const SliverFillRemaining(child: Center(child: Text('Nenhuma aula nesta biblioteca ainda.')))
+          : SliverList.list(
+              children: rows
+                  .map((row) => Padding(
+                        padding: const EdgeInsets.only(bottom: 28),
+                        child: HorizontalList<ItemBaseModel>(
+                          label: row.label,
+                          items: row.items,
+                          height: _PlexCard.height,
+                          contentPadding: EdgeInsetsDirectional.only(start: start, end: 24).resolve(Directionality.of(context)),
+                          itemBuilder: (context, i) => _PlexCard(item: row.items[i]),
+                        ),
+                      ))
+                  .toList(),
+            ),
+    );
+  }
+}
+
+class _PlexCard extends ConsumerWidget {
+  static const double width = 340;
+  static const double height = width * 9 / 16 + 52;
+  final ItemBaseModel item;
+  const _PlexCard({required this.item});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final sub = item is EpisodeModel ? (item as EpisodeModel).seriesName : null;
+    final progress = item.userData.progress;
+    return SizedBox(
+      width: width,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => item.navigateTo(context, ref: ref),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Container(color: cs.surfaceContainerHigh),
+                    FladderImage(
+                      image: item.images?.primary ?? item.images?.thumb,
+                      fit: BoxFit.cover,
+                      placeHolder: Center(child: Icon(Icons.play_circle_outline, size: 40, color: cs.onSurfaceVariant)),
+                    ),
+                    if (progress > 0)
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: LinearProgressIndicator(
+                          value: (progress / 100).clamp(0.0, 1.0).toDouble(),
+                          minHeight: 4,
+                          color: cs.primary,
+                          backgroundColor: Colors.black54,
+                        ),
+                      ),
+                    if (item.userData.played)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Icon(Icons.check_circle, size: 20, color: cs.primary),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(item.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, color: cs.onSurface, fontWeight: FontWeight.w500)),
+            if (sub != null && sub.isNotEmpty)
+              Text(sub,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+          ],
+        ),
+      ),
+    );
+  }
+}

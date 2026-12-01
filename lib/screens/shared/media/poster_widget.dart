@@ -5,6 +5,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
@@ -87,7 +88,31 @@ class PosterWidget extends ConsumerWidget {
               showSyncStatus: showSyncStatus,
             ),
           ),
-          if (!inlineTitle && underTitle)
+          if (!inlineTitle && underTitle && poster is EpisodeModel)
+            // videoaulas.online: como no Plex - nome da aula e, abaixo, o curso em cinza
+            ExcludeFocus(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(poster.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+                    if (maxLines > 1)
+                      Text((poster as EpisodeModel).seriesName ?? "",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              )),
+                  ],
+                ),
+              ),
+            )
+          else if (!inlineTitle && underTitle)
             ExcludeFocus(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -105,7 +130,7 @@ class PosterWidget extends ConsumerWidget {
                       text: poster.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500, fontSize: 14),
                     ),
                   ),
                   Row(
@@ -124,7 +149,7 @@ class PosterWidget extends ConsumerWidget {
                             text: poster.subText ?? "",
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         )
                       else
@@ -135,7 +160,7 @@ class PosterWidget extends ConsumerWidget {
                             text: poster.subTextShort(context.localized) ?? "",
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                         ),
                     ],
@@ -146,7 +171,7 @@ class PosterWidget extends ConsumerWidget {
                       text: poster.subText?.isNotEmpty ?? false ? poster.subTextShort(context.localized) ?? "" : "",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ),
                 ].take(maxLines).toList(),

@@ -119,6 +119,8 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
       crossAxisAlignment: CrossAxisAlignment.center,
       spacing: 16,
       children: [
+        // videoaulas.online: servidor fixo, sem a linha de servidor/voltar
+        if (!hasBaseUrl)
         IntrinsicHeight(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.start,
@@ -249,10 +251,7 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
                       ),
                     ),
                   ),
-                  const Divider(
-                    indent: 32,
-                    endIndent: 32,
-                  ),
+                  const SizedBox(height: 4),
                   Row(
                     spacing: 8,
                     children: [
@@ -276,7 +275,7 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
                                 ),
                         ),
                       ),
-                      if (FladderConfig.seerrBaseUrl?.isNotEmpty != true)
+                      if (!hasBaseUrl && FladderConfig.seerrBaseUrl?.isNotEmpty != true)
                         IconButton.filledTonal(
                           onPressed: () async {
                             final tempSeerrUrl = ref.read(authProvider.select((value) => value.tempSeerrUrl));
@@ -293,7 +292,7 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
                     ],
                   ),
                   if (hasQuickConnect)
-                    FilledButton(
+                    TextButton(
                       onPressed: () async {
                         final result = await ref.read(jellyApiProvider).quickConnectInitiate();
                         if (result.body != null) {

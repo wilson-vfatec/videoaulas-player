@@ -81,7 +81,7 @@ class SharedKeys {
   static final SharedKeys instance = SharedKeys._();
 
   static const String _loginCredentialsKey = 'loginCredentialsKey';
-  static const String clientSettingsKey = 'clientSettings';
+  static const String clientSettingsKey = 'videoaulasSettings';
   static const String _homeSettingsKey = 'homeSettings';
   static const String _videoPlayerSettingsKey = 'videoPlayerSettings';
   static const String _subtitleSettingsKey = 'subtitleSettings';

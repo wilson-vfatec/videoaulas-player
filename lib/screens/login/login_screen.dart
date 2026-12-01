@@ -102,8 +102,11 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
           },
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 1000,
+              constraints: BoxConstraints(
+                maxWidth: switch (screen) {
+                  LoginScreenType.login || LoginScreenType.code => 420,
+                  _ => 1000,
+                },
               ),
               child: loggingIn
                   ? const CircularProgressIndicator()
@@ -111,12 +114,26 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
                       shrinkWrap: true,
                       padding: MediaQuery.paddingOf(context).add(const EdgeInsetsGeometry.all(16)),
                       children: [
-                        const FladderLogo(),
-                        const SizedBox(height: 24),
+                        const FladderLogo(size: 26),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Entre para assistir às suas videoaulas',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14),
+                        ),
+                        const SizedBox(height: 20),
                         AnimatedFadeSize(
                           child: switch (screen) {
-                            LoginScreenType.login || LoginScreenType.code => LoginScreenCredentials(
-                                authLinkData: parsedAuthLink,
+                            LoginScreenType.login || LoginScreenType.code => Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.surfaceContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                                ),
+                                child: LoginScreenCredentials(
+                                  authLinkData: parsedAuthLink,
+                                ),
                               ),
                             _ => LoginUserGrid(
                                 users: accounts,

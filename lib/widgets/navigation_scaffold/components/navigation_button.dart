@@ -48,18 +48,13 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
   bool hasFocus = false;
   @override
   Widget build(BuildContext context) {
+    // videoaulas.online: estilo Plex - item selecionado em ambar, sem fundo preenchido
     final foreGroundColor = widget.selected
-        ? widget.expanded
-            ? Theme.of(context).colorScheme.onPrimary
-            : Theme.of(context).colorScheme.primary
-        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45);
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85);
     final isFocused = onHover || hasFocus;
 
-    final backgroundColor = Theme.of(context).colorScheme.primary.withAlpha(widget.expanded && widget.selected
-        ? 255
-        : isFocused
-            ? 25
-            : 0);
+    final backgroundColor = Theme.of(context).colorScheme.onSurface.withAlpha(isFocused ? 18 : 0);
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: widget.horizontal ? 6 : 0),
@@ -76,20 +71,20 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
           padding: EdgeInsets.zero,
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(6),
             border: Border.all(
-              width: 3.0,
+              width: 2.0,
               strokeAlign: BorderSide.strokeAlignInside,
-              color: Theme.of(context).colorScheme.primary.withValues(alpha: isFocused ? 6 : 0),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: hasFocus ? 1 : 0),
             ),
           ),
           child: DefaultTextStyle(
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: foreGroundColor) ??
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: foreGroundColor, fontSize: 15) ??
                 TextStyle(color: foreGroundColor),
             child: IconTheme(
               data: IconThemeData(
                 color: foreGroundColor,
-                size: 24,
+                size: 21,
               ),
               child: ExcludeFocusTraversal(
                 child: widget.horizontal

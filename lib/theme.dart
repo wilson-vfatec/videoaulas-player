@@ -18,8 +18,38 @@ ColorScheme? generateDynamicColourSchemes(ColorScheme? theme, DynamicSchemeVaria
 
   var newScheme = _insertAdditionalColours(base);
 
+  if (theme.brightness == Brightness.dark) return plexDarkScheme(newScheme);
   return newScheme.harmonized();
 }
+
+// videoaulas.online: paleta no estilo Plex (grafite + ambar)
+const plexAmber = Color(0xFFE5A00D);
+const plexGraphite = Color(0xFF1F2326);
+
+ColorScheme plexDarkScheme(ColorScheme s) => s.copyWith(
+      primary: plexAmber,
+      onPrimary: const Color(0xFF1A1A1A),
+      primaryContainer: const Color(0xFF3A2E10),
+      onPrimaryContainer: const Color(0xFFFFD27A),
+      secondary: plexAmber,
+      onSecondary: const Color(0xFF1A1A1A),
+      secondaryContainer: const Color(0xFF34393D),
+      onSecondaryContainer: const Color(0xFFECECEC),
+      tertiary: const Color(0xFFCC7B19),
+      surface: plexGraphite,
+      onSurface: const Color(0xFFECECEC),
+      onSurfaceVariant: const Color(0xFFA9AEB2),
+      surfaceDim: const Color(0xFF181B1D),
+      surfaceBright: const Color(0xFF3A3F43),
+      surfaceContainerLowest: const Color(0xFF151719),
+      surfaceContainerLow: const Color(0xFF1B1E21),
+      surfaceContainer: const Color(0xFF26292C),
+      surfaceContainerHigh: const Color(0xFF2E3235),
+      surfaceContainerHighest: const Color(0xFF3A3F43),
+      outline: const Color(0xFF4A4F53),
+      outlineVariant: const Color(0xFF34393D),
+      surfaceTint: Colors.transparent,
+    );
 
 ColorScheme _insertAdditionalColours(ColorScheme scheme) => scheme.copyWith(
       surface: scheme.surface,

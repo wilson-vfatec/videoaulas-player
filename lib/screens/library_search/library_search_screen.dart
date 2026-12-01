@@ -25,6 +25,8 @@ import 'package:fladder/screens/library_search/widgets/library_play_options_.dar
 import 'package:fladder/screens/library_search/widgets/library_saved_filters.dart';
 import 'package:fladder/screens/library_search/widgets/library_sort_dialogue.dart';
 import 'package:fladder/screens/library_search/widgets/library_views.dart';
+import 'package:fladder/screens/library_search/widgets/plex_library_home.dart';
+import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/screens/library_search/widgets/suggestion_search_bar.dart';
 import 'package:fladder/screens/playlists/add_to_playlists.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
@@ -93,6 +95,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
   late double lastScale = 0;
 
   bool loadOnStart = false;
+  bool plexRecommended = true;
 
   Key get uniqueKey => Key(widget.parentId?.join(',').toString() ?? "EmptySearch");
   StateNotifierProvider<LibrarySearchNotifier, LibrarySearchModel> get providerKey =>
@@ -147,6 +150,12 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
     final floatingAppBar = AdaptiveLayout.layoutModeOf(context) != LayoutMode.single;
 
     final toolbarHeight = 55.0;
+
+    // videoaulas.online: quando abre a raiz de uma biblioteca, mostra o cabecalho estilo Plex
+    final libraryRoot = (widget.parentId?.length == 1)
+        ? ref.watch(viewsProvider).views.where((v) => v.id == widget.parentId!.first).firstOrNull
+        : null;
+    final showPlexRows = libraryRoot != null && plexRecommended;
 
     ref.listen(
       providerKey,
@@ -657,6 +666,17 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                             ),
                           ),
                         ),
+                        if (libraryRoot != null)
+                          SliverToBoxAdapter(
+                            child: PlexLibraryHeader(
+                              title: libraryRoot.name,
+                              recommended: plexRecommended,
+                              onChanged: (value) => setState(() => plexRecommended = value),
+                            ),
+                          ),
+                        if (showPlexRows)
+                          PlexLibraryRows(parentId: libraryRoot.id, libraryName: libraryRoot.name)
+                        else ...[
                         if (AdaptiveLayout.of(context).isDesktop)
                           const SliverToBoxAdapter(
                             child: Row(
@@ -686,6 +706,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                               child: Text(context.localized.noItemsToShow),
                             ),
                           ),
+                        ],
                         SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).height * 0.20))
                       ],
                     );

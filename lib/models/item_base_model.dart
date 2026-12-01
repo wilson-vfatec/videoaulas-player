@@ -404,6 +404,8 @@ enum FladderItemType {
   const FladderItemType({required this.icon, required this.selectedicon});
 
   double get aspectRatio => switch (this) {
+        // videoaulas.online: aulas em 16:9, como no Plex
+        FladderItemType.episode || FladderItemType.movie => 16 / 9,
         FladderItemType.video => 0.8,
         FladderItemType.photo => 0.8,
         FladderItemType.photoAlbum => 0.8,

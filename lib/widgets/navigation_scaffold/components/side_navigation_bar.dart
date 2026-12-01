@@ -8,18 +8,17 @@ import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/collapse_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_buttons.dart';
 import 'package:fladder/widgets/shared/custom_tooltip.dart';
+import 'package:fladder/screens/shared/fladder_logo.dart';
 
 final navBarNode = FocusNode();
 
@@ -44,7 +43,7 @@ class SideNavigationRail extends ConsumerWidget {
     final isRtl = textDirection == TextDirection.rtl;
     final expandedSideBar = ref.watch(clientSettingsProvider.select((value) => value.expandSideBar));
 
-    final expandedWidth = 200.0;
+    final expandedWidth = 270.0;
 
     final padding = MediaQuery.paddingOf(context);
     final directionalPadding = EdgeInsetsDirectional.fromSTEB(
@@ -84,7 +83,25 @@ class SideNavigationRail extends ConsumerWidget {
 
     final surfaceColor = Theme.of(context).colorScheme.surface;
 
-    return Stack(
+    final topBar = AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      child: fullScreenChildRoute
+          ? const SizedBox(width: double.infinity)
+          : _PlexTopBar(
+              onMenu: !largeBar
+                  ? () => scaffoldKey.currentState?.openDrawer()
+                  : () => ref
+                      .read(clientSettingsProvider.notifier)
+                      .update((state) => state.copyWith(expandSideBar: !state.expandSideBar)),
+              searchFallback: actionButton(context),
+            ),
+    );
+
+    return Column(
+      children: [
+        topBar,
+        Expanded(
+          child: Stack(
       children: [
         AdaptiveLayout(
           data: AdaptiveLayout.of(context).copyWith(
@@ -157,34 +174,12 @@ class SideNavigationRail extends ConsumerWidget {
                       child: Column(
                         spacing: 2,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            child: CollapseButton(
-                              label: shouldExpand ? Expanded(child: Text(context.localized.navigation)) : null,
-                              keepVisible: !(largeBar && expandedSideBar),
-                              icon: Icon(
-                                largeBar && expandedSideBar ? IconsaxPlusLinear.sidebar_left : IconsaxPlusLinear.menu,
-                                color: Theme.of(context).colorScheme.onSurface.withValues(
-                                      alpha: largeBar && expandedSideBar ? 0.65 : 1,
-                                    ),
-                              ),
-                              onPressed: !largeBar
-                                  ? () => scaffoldKey.currentState?.openDrawer()
-                                  : () => ref
-                                      .read(clientSettingsProvider.notifier)
-                                      .update((state) => state.copyWith(expandSideBar: !state.expandSideBar)),
-                            ),
-                          ),
-                          if (largeBar) ...[
+                          if (!largeBar || !expandedSideBar)
                             Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 4).copyWith(bottom: expandedSideBar ? 10 : 0),
-                              child: AnimatedFadeSize(
-                                duration: const Duration(milliseconds: 250),
-                                child: shouldExpand ? actionButton(context).extended : actionButton(context).normal,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                              child: actionButton(context).normal,
                             ),
-                          ],
+                          const SizedBox(height: 8),
                           Expanded(
                             child: SideNavigationButtons(
                               largeBar: largeBar,
@@ -221,6 +216,9 @@ class SideNavigationRail extends ConsumerWidget {
           ),
         ),
       ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -235,6 +233,104 @@ class SideNavigationRail extends ConsumerWidget {
           onPressed: () => context.router.navigate(LibrarySearchRoute()),
           child: const Icon(IconsaxPlusLinear.search_normal_1),
         );
+  }
+}
+
+class _PlexTopBar extends StatelessWidget {
+  final VoidCallback onMenu;
+  final AdaptiveFab searchFallback;
+  const _PlexTopBar({required this.onMenu, required this.searchFallback});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    return Container(
+      height: 56,
+      color: const Color(0xFF141618),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Menu',
+            onPressed: onMenu,
+            icon: Icon(Icons.menu_rounded, color: cs.onSurface),
+          ),
+          const SizedBox(width: 6),
+          const _VideoaulasBrand(),
+          const SizedBox(width: 12),
+          IconButton(
+            tooltip: 'Voltar',
+            onPressed: () => context.router.maybePop(),
+            icon: Icon(Icons.arrow_back_rounded, color: cs.onSurface),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(width: (width * 0.38).clamp(220.0, 560.0), child: _PlexSearchPill(fallback: searchFallback)),
+          const Spacer(),
+        ],
+      ),
+    );
+  }
+}
+
+class _VideoaulasBrand extends StatelessWidget {
+  const _VideoaulasBrand();
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const VideoaulasIcon(size: 28),
+        const SizedBox(width: 8),
+        Text.rich(
+            TextSpan(children: [
+              TextSpan(text: 'videoaulas', style: TextStyle(color: cs.onSurface, fontWeight: FontWeight.w700)),
+              TextSpan(text: '.online', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700)),
+            ]),
+          style: const TextStyle(fontSize: 17),
+        ),
+      ],
+    );
+  }
+}
+
+/// Caixa de busca larga e arredondada, no estilo do Plex.
+class _PlexSearchPill extends StatelessWidget {
+  final AdaptiveFab fallback;
+  const _PlexSearchPill({required this.fallback});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isSearch = fallback.key == const Key("Search");
+    if (!isSearch) return fallback.extended;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Material(
+        color: cs.surfaceContainerHigh,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.router.navigate(LibrarySearchRoute()),
+          child: SizedBox(
+            height: 40,
+            child: Row(
+              children: [
+                const SizedBox(width: 14),
+                Icon(IconsaxPlusLinear.search_normal_1, size: 18, color: cs.onSurfaceVariant),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('Buscar aulas, cursos…',
+                      overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

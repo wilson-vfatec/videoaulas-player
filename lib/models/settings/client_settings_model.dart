@@ -126,11 +126,14 @@ abstract class ClientSettingsModel with _$ClientSettingsModel {
     return ClientSettingsModel(
       transcodeDownloadModel: TranscodeDownloadModel.fromDefaults(),
       blurPlaceHolders: !lightweightDefaults,
-      backgroundImage: lightweightDefaults ? BackgroundType.disabled : BackgroundType.blurred,
-      themeMode: leanBackMode ? ThemeMode.dark : ThemeMode.system,
+      themeMode: ThemeMode.dark,
+      themeColor: ColorThemes.amber,
+      expandSideBar: true,
+      deriveColorsFromItem: false,
+      backgroundImage: BackgroundType.disabled,
       enableBlurEffects: !lightweightDefaults,
       useTVExpandedLayout: false,
-      dynamicPosterColors: !lightweightDefaults,
+      dynamicPosterColors: false,
     );
   }
 
