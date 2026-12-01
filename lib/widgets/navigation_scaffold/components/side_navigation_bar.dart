@@ -265,7 +265,7 @@ class _PlexTopBar extends StatelessWidget {
             icon: Icon(Icons.arrow_back_rounded, color: cs.onSurface),
           ),
           const SizedBox(width: 8),
-          SizedBox(width: (width * 0.38).clamp(220.0, 560.0), child: _PlexSearchPill(fallback: searchFallback)),
+          SizedBox(width: (width * 0.34).clamp(200.0, 480.0), child: _PlexSearchPill(fallback: searchFallback)),
           const Spacer(),
         ],
       ),
@@ -304,8 +304,6 @@ class _PlexSearchPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isSearch = fallback.key == const Key("Search");
-    if (!isSearch) return fallback.extended;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Material(
@@ -313,16 +311,16 @@ class _PlexSearchPill extends StatelessWidget {
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => context.router.navigate(LibrarySearchRoute()),
+          onTap: fallback.onPressed,
           child: SizedBox(
-            height: 40,
+            height: 36,
             child: Row(
               children: [
                 const SizedBox(width: 14),
                 Icon(IconsaxPlusLinear.search_normal_1, size: 18, color: cs.onSurfaceVariant),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Buscar aulas, cursos…',
+                  child: Text('Buscar',
                       overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14)),
                 ),
               ],

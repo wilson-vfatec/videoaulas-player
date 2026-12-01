@@ -63,13 +63,14 @@ ColorScheme _insertAdditionalColours(ColorScheme scheme) => scheme.copyWith(
     );
 
 class FladderTheme {
-  static RoundedRectangleBorder get smallShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  // videoaulas.online: cantos quase retos, como no Plex
+  static RoundedRectangleBorder get smallShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(3));
   static RoundedRectangleBorder get defaultShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
   static RoundedRectangleBorder get largeShape => RoundedRectangleBorder(borderRadius: BorderRadius.circular(32));
 
   static BoxDecoration get defaultPosterDecoration => BoxDecoration(
         borderRadius: FladderTheme.smallShape.borderRadius,
-        border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+        border: Border.all(width: 0, color: Colors.transparent),
       );
 
   static ThemeData theme(ColorScheme? colorScheme, DynamicSchemeVariant dynamicSchemeVariant) {

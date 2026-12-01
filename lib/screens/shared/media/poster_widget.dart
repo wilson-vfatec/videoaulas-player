@@ -66,9 +66,22 @@ class PosterWidget extends ConsumerWidget {
         },
       _ => null,
     };
-    return AspectRatio(
-      aspectRatio: aspectRatio ?? AdaptiveLayout.poster(context).ratio,
-      child: Column(
+    final ratio = aspectRatio ?? AdaptiveLayout.poster(context).ratio;
+    // videoaulas.online: a proporcao vale so para a imagem (tela da aula inteira, sem corte);
+    // o titulo fica abaixo, fora da imagem.
+    final titleHeight = (!inlineTitle && underTitle && ratio > 1.2) ? 40.0 : 0.0;
+    Widget sized(Widget child) => titleHeight == 0
+        ? AspectRatio(aspectRatio: ratio, child: child)
+        : LayoutBuilder(builder: (context, c) {
+            if (c.hasBoundedHeight) {
+              final imgH = (c.maxHeight - titleHeight).clamp(40.0, double.infinity);
+              return SizedBox(width: imgH * ratio, height: c.maxHeight, child: child);
+            }
+            final w = c.maxWidth;
+            return SizedBox(width: w, height: w / ratio + titleHeight, child: child);
+          });
+    return sized(
+      Column(
         mainAxisSize: MainAxisSize.max,
         children: [
           Expanded(
@@ -100,7 +113,7 @@ class PosterWidget extends ConsumerWidget {
                     Text(poster.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w400)),
                     if (maxLines > 1)
                       Text((poster as EpisodeModel).seriesName ?? "",
                           maxLines: 1,

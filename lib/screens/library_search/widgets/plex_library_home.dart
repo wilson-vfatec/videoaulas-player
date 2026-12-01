@@ -149,7 +149,7 @@ class PlexLibraryRows extends ConsumerWidget {
 }
 
 class _PlexCard extends ConsumerWidget {
-  static const double width = 340;
+  static const double width = 360;
   static const double height = width * 9 / 16 + 52;
   final ItemBaseModel item;
   const _PlexCard({required this.item});
@@ -162,7 +162,7 @@ class _PlexCard extends ConsumerWidget {
     return SizedBox(
       width: width,
       child: InkWell(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(2),
         onTap: () => item.navigateTo(context, ref: ref),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +170,7 @@ class _PlexCard extends ConsumerWidget {
             AspectRatio(
               aspectRatio: 16 / 9,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(2),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -204,7 +204,7 @@ class _PlexCard extends ConsumerWidget {
             Text(item.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, color: cs.onSurface, fontWeight: FontWeight.w500)),
+                style: TextStyle(fontSize: 14, color: cs.onSurface, fontWeight: FontWeight.w400)),
             if (sub != null && sub.isNotEmpty)
               Text(sub,
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),

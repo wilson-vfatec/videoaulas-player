@@ -137,7 +137,10 @@ class SideNavigationButtons extends ConsumerWidget {
           ),
         ),
         if (largeBar) ...[
-          if (useOverflow)
+          // videoaulas.online: lateral expandida mostra todas as bibliotecas com barra de rolagem (como no Plex)
+          if (useOverflow && shouldExpand)
+            Expanded(child: _ScrollableNavItems(children: navItems))
+          else if (useOverflow)
             Flexible(
               child: SimpleOverflowWidget(
                 axis: Axis.vertical,
@@ -267,6 +270,37 @@ class SideNavigationButtons extends ConsumerWidget {
             ...navItems,
         ]
       ],
+    );
+  }
+}
+
+class _ScrollableNavItems extends StatefulWidget {
+  final List<Widget> children;
+  const _ScrollableNavItems({required this.children});
+
+  @override
+  State<_ScrollableNavItems> createState() => _ScrollableNavItemsState();
+}
+
+class _ScrollableNavItemsState extends State<_ScrollableNavItems> {
+  final controller = ScrollController();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scrollbar(
+      controller: controller,
+      thumbVisibility: true,
+      child: ListView(
+        controller: controller,
+        padding: const EdgeInsets.only(right: 10, bottom: 8),
+        children: widget.children,
+      ),
     );
   }
 }

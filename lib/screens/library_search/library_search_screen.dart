@@ -570,7 +570,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
             extendBody: true,
             backgroundColor: Colors.transparent,
             extendBodyBehindAppBar: true,
-            bottomNavigationBar: AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
+            bottomNavigationBar: !showPlexRows && AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
                 ? HideOnScroll(
                     controller: scrollController,
                     visibleBuilder: (visible) => BottomMenuBar(
@@ -610,6 +610,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                       controller: scrollController,
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
+                        if (showPlexRows) const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                        if (!showPlexRows)
                         PinnedHeaderSliver(
                           child: HideOnScroll(
                             controller: scrollController,
