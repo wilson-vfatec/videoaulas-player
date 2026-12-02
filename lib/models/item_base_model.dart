@@ -415,6 +415,8 @@ enum FladderItemType {
         FladderItemType.audio => 0.8,
         FladderItemType.baseType => 0.8,
         FladderItemType.tvchannel => 0.8,
+        // videoaulas.online: a capa da playlist e uma colagem quadrada (2x2) - sem esticar
+        FladderItemType.playlist => 1.0,
         _ => 0.55,
       };
 

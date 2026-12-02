@@ -5,6 +5,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/models/collection_types.dart';
 import 'package:fladder/models/items/playlist_model.dart';
 import 'package:fladder/models/library_filters_model.dart';
@@ -62,6 +63,8 @@ class SideNavigationButtons extends ConsumerWidget {
     final Widget? cabecalhoVideoaulas = views.isEmpty ? null : LabelDivider(
           label: 'Videoaulas',
           shouldExpand: shouldExpand,
+          recolhido: ref.watch(menuRecolhidoProvider('videoaulas')),
+          aoAlternar: () => alternarMenuRecolhido(ref, 'videoaulas'),
           // videoaulas.online: "..." para criar biblioteca a partir de uma pasta do NAS
           action: ref.read(userProvider)?.policy?.isAdministrator == true
               ? PopupMenuButton<String>(
@@ -82,6 +85,34 @@ class SideNavigationButtons extends ConsumerWidget {
     // videoaulas.online: com o menu aberto, o item Favoritos fica abaixo da busca das videoaulas
     final idxFavoritos = destinations.indexWhere((d) => d.route?.routeName == FavouritesRoute.name);
     final favoritosNaBusca = largeBar && useOverflow && shouldExpand && idxFavoritos >= 0 && !musicDashboard;
+    // videoaulas.online: "Playlists" vai logo abaixo de Favoritos (fora da lista de colecoes)
+    final viewPlaylists = favoritosNaBusca
+        ? views.firstWhereOrNull((v) => v.collectionType == CollectionType.playlists)
+        : null;
+
+    // videoaulas.online: "Biblioteca" vira um grupo como "Videoaulas", com as pastas como subitens
+    final idxBiblioteca = favoritosNaBusca ? destinations.indexWhere((d) => d.route?.routeName == LibraryRoute.name) : -1;
+    final recBiblioteca = ref.watch(menuRecolhidoProvider('biblioteca'));
+    final recVideoaulas = ref.watch(menuRecolhidoProvider('videoaulas'));
+    final raizBiblioteca = ref.watch(bibliotecaRaizProvider);
+    Widget subitemBiblioteca(String raiz, String rotulo, IconData icone, IconData iconeSel) {
+      final sel = currentIndex == idxBiblioteca && raizBiblioteca == raiz;
+      return Padding(
+        padding: const EdgeInsets.only(left: 14),
+        child: NavigationButton(
+          label: rotulo,
+          selected: sel,
+          horizontal: true,
+          expanded: shouldExpand,
+          icon: Icon(icone, size: 20),
+          selectedIcon: Icon(iconeSel, size: 20),
+          onPressed: () {
+            ref.read(bibliotecaRaizProvider.notifier).state = raiz;
+            if (currentIndex != idxBiblioteca) destinations[idxBiblioteca].action?.call();
+          },
+        ),
+      );
+    }
 
     final List<Widget> navItems = [
       if (filters.isNotEmpty)
@@ -119,7 +150,7 @@ class SideNavigationButtons extends ConsumerWidget {
           ref,
         )
       ] else ...[
-        ...views.map(
+        ...views.where((v) => v != viewPlaylists).map(
           (view) => ViewNavigationItem(
             view: view,
             expandedSideBar: expandedSideBar,
@@ -142,7 +173,7 @@ class SideNavigationButtons extends ConsumerWidget {
       mainAxisAlignment: !largeBar ? MainAxisAlignment.center : MainAxisAlignment.start,
       children: [
         ...destinations.mapIndexed(
-          (index, destination) => favoritosNaBusca && index == idxFavoritos
+          (index, destination) => favoritosNaBusca && (index == idxFavoritos || index == idxBiblioteca)
               ? const SizedBox.shrink()
               : CustomTooltip(
             tooltipContent: expandedSideBar
@@ -168,15 +199,44 @@ class SideNavigationButtons extends ConsumerWidget {
         if (largeBar) ...[
           // videoaulas.online: lateral expandida mostra todas as bibliotecas com barra de rolagem (como no Plex)
           if (useOverflow && shouldExpand) ...[
+            if (idxBiblioteca >= 0) ...[
+              LabelDivider(
+                label: 'Biblioteca',
+                shouldExpand: shouldExpand,
+                recolhido: recBiblioteca,
+                aoAlternar: () => alternarMenuRecolhido(ref, 'biblioteca'),
+              ),
+              if (!recBiblioteca) ...[
+                subitemBiblioteca(bibliotecaFavoritos, 'Favoritos', Icons.favorite_border, Icons.favorite),
+                ...bibliotecaRaizes.map((r) => subitemBiblioteca(r, r, Icons.folder_outlined, Icons.folder)),
+              ],
+              const SizedBox(height: 6),
+            ],
             // videoaulas.online: "Videoaulas" fixo + busca; so a lista de colecoes rola
             if (cabecalhoVideoaulas != null) cabecalhoVideoaulas,
+            if (recVideoaulas && cabecalhoVideoaulas != null)
+              const Spacer()
+            else
             Expanded(
               child: _ScrollableNavItems(
                 children: navItems,
                 comBusca: true,
                 // videoaulas.online: "Favoritos" (aulas marcadas com o coracao) logo abaixo da busca
                 abaixoDaBusca: favoritosNaBusca
-                    ? destinations[idxFavoritos].toNavigationButton(currentIndex == idxFavoritos, true, shouldExpand)
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          destinations[idxFavoritos].toNavigationButton(currentIndex == idxFavoritos, true, shouldExpand),
+                          if (viewPlaylists != null)
+                            ViewNavigationItem(
+                              view: viewPlaylists,
+                              expandedSideBar: expandedSideBar,
+                              usePostersForLibrary: usePostersForLibrary,
+                              shouldExpand: shouldExpand,
+                              toolTipPosition: tooltipPosition,
+                            ),
+                        ],
+                      )
                     : null,
               ),
             ),
@@ -386,16 +446,23 @@ class LabelDivider extends StatelessWidget {
   final String label;
   final Widget? action;
   final bool shouldExpand;
+  // videoaulas.online: grupo do menu com seta de expandir/recolher
+  final bool recolhido;
+  final VoidCallback? aoAlternar;
 
   const LabelDivider({
     required this.label,
     this.action,
     required this.shouldExpand,
+    this.recolhido = false,
+    this.aoAlternar,
     super.key,
   });
 
   @override
   Widget build(BuildContext context) {
+    final cor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75);
+    final texto = Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cor));
     return Row(
       children: [
         if (shouldExpand)
@@ -403,12 +470,23 @@ class LabelDivider extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Padding(
               padding: const EdgeInsets.only(left: 8),
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
+              child: aoAlternar == null
+                  ? texto
+                  : Tooltip(
+                      message: recolhido ? 'Expandir' : 'Recolher',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: aoAlternar,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            texto,
+                            const SizedBox(width: 2),
+                            Icon(recolhido ? Icons.chevron_right : Icons.expand_more, size: 18, color: cor),
+                          ]),
+                        ),
+                      ),
                     ),
-              ),
             ),
           ),
         const SizedBox(width: 8),

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart' as ul;
 import 'package:web/web.dart' as web;
@@ -276,7 +277,7 @@ Future<void> _ocultar(BuildContext context, WidgetRef ref, Material_ m, {bool mo
       builder: (d) => AlertDialog(
         title: Text('Excluir "${m.nome}" da biblioteca?'),
         content: const Text('O material deixa de aparecer para todos os usuários do videoaulas.online.\n'
-            'O arquivo NÃO é apagado do NAS — dá para restaurar depois na pasta "Excluídos".'),
+            'O arquivo NÃO é apagado do NAS — ele só deixa de aparecer na biblioteca.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Excluir da biblioteca')),
@@ -373,11 +374,28 @@ Future<void> _adicionarAoTema(BuildContext context, WidgetRef ref, Material_ m) 
   }
 }
 
+/// Pastas da Biblioteca (raizes no NAS); tambem aparecem como subitens no menu lateral.
+const bibliotecaRaizes = ['OAB', 'Nata', 'Meus PDFs', 'Contabilidade', 'Direito Tributário', 'Legislação Tributária'];
+const bibliotecaFavoritos = '__favoritos__';
+
+/// Pasta aberta na Biblioteca (comum entre a tela e o menu lateral).
+final bibliotecaRaizProvider = StateProvider<String>((ref) => 'OAB');
+
+/// Grupos do menu lateral recolhidos (lembrado neste navegador).
+final menuRecolhidoProvider =
+    StateProvider.family<bool, String>((ref, k) => web.window.localStorage.getItem('va_rec_$k') == '1');
+
+void alternarMenuRecolhido(WidgetRef ref, String k) {
+  final v = !ref.read(menuRecolhidoProvider(k));
+  web.window.localStorage.setItem('va_rec_$k', v ? '1' : '0');
+  ref.read(menuRecolhidoProvider(k).notifier).state = v;
+}
+
 class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
-  static const raizes = ['OAB', 'Nata', 'Meus PDFs', 'Contabilidade', 'Direito Tributário', 'Legislação Tributária'];
-  static const _favoritos = '__favoritos__';
+  static const raizes = bibliotecaRaizes;
+  static const _favoritos = bibliotecaFavoritos;
   static const _excluidos = '__excluidos__';
-  String raiz = 'OAB';
+  void _ir(String r) => ref.read(bibliotecaRaizProvider.notifier).state = r;
   String filtro = '';
 
   bool _passa(Material_ m, String grupo) =>
@@ -387,12 +405,11 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final admin = ref.watch(userProvider)?.policy?.isAdministrator == true;
+    final raiz = ref.watch(bibliotecaRaizProvider);
     final temas = ref.watch(temasProvider).value ?? [];
     final verFavoritos = raiz == _favoritos;
     final meus = ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio;
     final verExcluidos = raiz == _excluidos;
-    final excluidos = admin ? (ref.watch(ocultosProvider).value ?? {}) : <String, List<Material_>>{};
-    final nExcluidos = excluidos.values.fold<int>(0, (a, b) => a + b.length);
     final dados = verFavoritos
         ? AsyncValue<Map<String, List<Material_>>>.data({'Favoritos': meus.favoritos})
         : verExcluidos
@@ -529,19 +546,10 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
               showCheckmark: false,
               label: Text('Favoritos (${meus.favoritos.length})'),
               selected: verFavoritos,
-              onSelected: (_) => setState(() => raiz = _favoritos),
+              onSelected: (_) => _ir(_favoritos),
             ),
             ...raizes.map(
-                (r) => ChoiceChip(label: Text(r), selected: r == raiz, onSelected: (_) => setState(() => raiz = r))),
-            if (admin && (nExcluidos > 0 || verExcluidos))
-              ChoiceChip(
-                avatar: Icon(Icons.delete_outline, size: 16, color: cs.onSurfaceVariant),
-                showCheckmark: false,
-                label: Text('Excluídos ($nExcluidos)'),
-                tooltip: 'Excluídos da biblioteca (continuam no NAS) — ⋮ › Restaurar',
-                selected: verExcluidos,
-                onSelected: (_) => setState(() => raiz = _excluidos),
-              ),
+                (r) => ChoiceChip(label: Text(r), selected: r == raiz, onSelected: (_) => _ir(r))),
           ],
         ),
         const SizedBox(height: 20),

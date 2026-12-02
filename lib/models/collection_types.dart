@@ -143,9 +143,9 @@ extension CollectionTypeExtension on CollectionType? {
         CollectionType.homevideos ||
         CollectionType.boxsets ||
         CollectionType.photos ||
-        CollectionType.livetv ||
-        CollectionType.playlists =>
+        CollectionType.livetv =>
           0.8,
+        CollectionType.playlists => 1.0,
         CollectionType.folders => 1.3,
         _ => null,
       };
