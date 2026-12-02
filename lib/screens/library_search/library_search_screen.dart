@@ -676,6 +676,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                               onChanged: (value) => setState(() => plexRecommended = value),
                             ),
                           ),
+                        if (libraryRoot != null)
+                          SliverToBoxAdapter(child: UltimaAulaBanner(parentId: libraryRoot.id)),
                         if (showPlexRows)
                           PlexLibraryRows(parentId: libraryRoot.id, libraryName: libraryRoot.name)
                         else ...[

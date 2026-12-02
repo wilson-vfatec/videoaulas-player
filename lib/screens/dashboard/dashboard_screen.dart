@@ -236,6 +236,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             posters: tvChannels,
                           ),
                       ],
+                    DashboardSorting.nextUp when true => <Widget>[], // videoaulas.online: sem a secao Proximo
                     DashboardSorting.nextUp => [
                         if (resumeVideo.isNotEmpty &&
                             (homeSettings.nextUp == HomeNextUp.cont || homeSettings.nextUp == HomeNextUp.separate))

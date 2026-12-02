@@ -259,3 +259,81 @@ class _PlexCardState extends ConsumerState<_PlexCard> {
     );
   }
 }
+
+/// videoaulas.online: ultima aula acessada nesta biblioteca (para retomar com 1 clique).
+final ultimaAulaProvider = FutureProvider.autoDispose.family<ItemBaseModel?, String>((ref, parentId) async {
+  try {
+    final api = ref.read(jellyApiProvider);
+    final r = await api.api.usersUserIdItemsGet(
+      userId: api.account?.id,
+      parentId: parentId,
+      recursive: true,
+      includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
+      sortBy: [ItemSortBy.dateplayed],
+      sortOrder: [SortOrder.descending],
+      limit: 5,
+      enableUserData: true,
+      enableImageTypes: [ImageType.primary, ImageType.thumb],
+      imageTypeLimit: 1,
+    );
+    final itens = r.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
+    return itens.where((e) => e.userData.lastPlayed != null).firstOrNull;
+  } catch (_) {
+    return null;
+  }
+});
+
+class UltimaAulaBanner extends ConsumerWidget {
+  final String parentId;
+  const UltimaAulaBanner({required this.parentId, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = ref.watch(ultimaAulaProvider(parentId)).value;
+    if (item == null) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final sub = item is EpisodeModel ? item.seriesName : null;
+    final progress = item.userData.progress;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: AdaptiveLayout.of(context).sideBarWidth + 24, end: 24, bottom: 20),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainer,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: cs.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            SizedBox(width: 320, child: _PlexCard(item: item, width: 320)),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  Text(item.userData.played ? 'Última aula assistida' : 'Continuar de onde parou',
+                      style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
+                  Text(item.name, style: Theme.of(context).textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  if (sub != null && sub.isNotEmpty) Text(sub, style: TextStyle(color: cs.onSurfaceVariant)),
+                  if (progress > 0 && !item.userData.played)
+                    SizedBox(
+                      width: 260,
+                      child: LinearProgressIndicator(value: (progress / 100).clamp(0.0, 1.0).toDouble(), minHeight: 4),
+                    ),
+                  const SizedBox(height: 6),
+                  FilledButton.icon(
+                    onPressed: () => item.play(context, ref),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(item.userData.played ? 'Assistir de novo' : 'Continuar'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

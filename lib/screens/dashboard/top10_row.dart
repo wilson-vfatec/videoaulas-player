@@ -149,7 +149,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
       textDirection: TextDirection.ltr,
     )..layout();
     final numW = tp.width;
-    final sobreposicao = numW * 0.26; // a miniatura cobre ~1/4 do lado direito do numero (como na Netflix)
+    final sobreposicao = numW * 0.40; // a miniatura cobre ~1/4 do lado direito do numero (como na Netflix)
     // alinha a BASE do algarismo com a base da miniatura
     final baseline = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
     const baseY = 166.0; // base da miniatura dentro do item (altura 170, margem 4)
