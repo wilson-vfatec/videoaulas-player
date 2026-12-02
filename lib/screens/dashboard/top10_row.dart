@@ -143,7 +143,13 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
     final cs = Theme.of(context).colorScheme;
     const thumbW = 250.0;
     const thumbH = thumbW * 9 / 16;
-    final numW = widget.position >= 10 ? 250.0 : 150.0;
+    // largura real do algarismo (para a miniatura encostar nele, como na Netflix)
+    final tp = TextPainter(
+      text: TextSpan(text: '${widget.position}', style: _numStyle(Paint())),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final numW = tp.width;
+    final sobreposicao = numW * 0.18; // a miniatura cobre a pontinha direita do numero
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => hover = true),
@@ -151,7 +157,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
       child: GestureDetector(
         onTap: () => widget.item.navigateTo(context, ref: ref),
         child: SizedBox(
-          width: numW + thumbW - 35,
+          width: numW - sobreposicao + thumbW + 28, // 28 = espaco ate o proximo numero
           height: 170,
           child: Stack(
             clipBehavior: Clip.none,
@@ -181,7 +187,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
                 ),
               ),
               Positioned(
-                left: numW - 35,
+                left: numW - sobreposicao,
                 bottom: 4,
                 child: AnimatedScale(
                   scale: 1.0,
