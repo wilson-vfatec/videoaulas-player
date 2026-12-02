@@ -16,6 +16,8 @@ import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/models/items/series_model.dart';
+import 'package:fladder/models/items/season_model.dart';
+import 'package:fladder/screens/dashboard/top10_row.dart';
 import 'package:fladder/models/playback/playback_queue_source.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/audio_lyrics_provider.dart';
@@ -207,6 +209,13 @@ extension ItemBaseModelExtensions on ItemBaseModel {
             icon: const Icon(IconsaxPlusLinear.play),
             label: Text(playButtonLabel(context.localized)),
           ),
+      // videoaulas.online: fila de exibicao do usuario logado
+      if (this is EpisodeModel || this is MovieModel || this is SeriesModel || this is SeasonModel)
+        ItemActionButton(
+          action: () => adicionarNaFila(context, ref, this),
+          icon: const Icon(IconsaxPlusLinear.task_square),
+          label: const Text('Adicionar à fila de exibição'),
+        ),
       if (!exclude.contains(ItemActions.addToQueue))
         if (this is AudioModel || this is AlbumModel || this is ArtistModel)
           ItemActionButton(

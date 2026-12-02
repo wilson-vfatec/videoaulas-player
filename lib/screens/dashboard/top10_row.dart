@@ -10,30 +10,53 @@ import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/util/fladder_image.dart';
+import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
 
-const filaNome = 'Minha fila';
+const filaNome = 'Fila de exibição';
 
-/// "Minha fila": playlist do usuario com os videos programados para assistir (na ordem da fila).
+/// Acha (ou cria) a playlist da fila de exibicao do usuario logado e devolve o id.
+Future<String?> filaId(Ref ref, {bool criar = true}) async {
+  final api = ref.read(jellyApiProvider);
+  final uid = api.account?.id;
+  final pl = await api.api.usersUserIdItemsGet(
+    userId: uid,
+    recursive: true,
+    includeItemTypes: [BaseItemKind.playlist],
+    searchTerm: filaNome,
+  );
+  final id = pl.body?.items?.firstWhere((e) => e.name == filaNome, orElse: () => const BaseItemDto()).id;
+  if (id != null || !criar) return id;
+  final r = await api.api.playlistsPost(body: CreatePlaylistDto(name: filaNome, ids: const [], userId: uid));
+  return r.body?.id;
+}
+
+final filaIdProvider = FutureProvider.autoDispose<String?>((ref) => filaId(ref));
+
+/// Adiciona o video (ou curso) ao fim da fila de exibicao do usuario logado.
+Future<void> adicionarNaFila(BuildContext context, WidgetRef ref, ItemBaseModel item) async {
+  try {
+    final id = await ref.read(filaIdProvider.future);
+    if (id == null) throw Exception('fila nao encontrada');
+    final api = ref.read(jellyApiProvider);
+    await api.api.playlistsPlaylistIdItemsPost(playlistId: id, ids: [item.id], userId: api.account?.id);
+    ref.invalidate(top10Provider);
+    if (context.mounted) FladderSnack.show('Adicionado à fila de exibição: ${item.name}', context: context);
+  } catch (e) {
+    if (context.mounted) FladderSnack.show('Não foi possível adicionar à fila', context: context);
+  }
+}
+
+/// "Fila de exibicao": playlist do usuario com os videos programados para assistir (na ordem da fila).
 /// Se ainda nao existir, e criada vazia. Para enfileirar: menu da aula > Adicionar a playlist > Minha fila.
 final top10Provider = FutureProvider.autoDispose<List<ItemBaseModel>>((ref) async {
   try {
     final api = ref.read(jellyApiProvider);
-    final uid = api.account?.id;
-    final pl = await api.api.usersUserIdItemsGet(
-      userId: uid,
-      recursive: true,
-      includeItemTypes: [BaseItemKind.playlist],
-      searchTerm: filaNome,
-    );
-    var id = pl.body?.items?.firstWhere((e) => e.name == filaNome, orElse: () => const BaseItemDto()).id;
-    if (id == null) {
-      await api.api.playlistsPost(body: CreatePlaylistDto(name: filaNome, ids: const [], userId: uid));
-      return [];
-    }
+    final id = await filaId(ref);
+    if (id == null) return [];
     final r = await api.api.playlistsPlaylistIdItemsGet(
       playlistId: id,
-      userId: uid,
+      userId: api.account?.id,
       limit: 10,
       enableUserData: true,
       enableImageTypes: [ImageType.primary, ImageType.thumb],
@@ -51,12 +74,27 @@ class Top10Row extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(top10Provider).value ?? [];
-    if (items.isEmpty) return const SizedBox.shrink();
+    final async = ref.watch(top10Provider);
+    final items = async.value ?? [];
+    if (items.isEmpty) {
+      if (async.isLoading) return const SizedBox.shrink();
+      return Padding(
+        padding: padding.copyWith(top: 4, bottom: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Fila de exibição', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 6),
+            Text('Sua fila está vazia. No menu ⋮ de qualquer aula ou curso, escolha "Adicionar à fila de exibição".',
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: HorizontalList<ItemBaseModel>(
-        label: 'Minha fila',
+        label: 'Fila de exibição',
         items: items,
         height: 170,
         contentPadding: padding,
