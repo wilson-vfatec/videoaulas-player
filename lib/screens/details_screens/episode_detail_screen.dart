@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fladder/screens/materiais/materiais.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -180,6 +181,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                 ExpandingText(
                   text: episodeDetails.overview.summary,
                 ).padding(padding),
+              MateriaisDoItem(itemId: episodeDetails.id, padding: padding), // videoaulas.online
               if (episodeDetails.chapters.isNotEmpty)
                 ChapterRow(
                   chapters: episodeDetails.chapters,

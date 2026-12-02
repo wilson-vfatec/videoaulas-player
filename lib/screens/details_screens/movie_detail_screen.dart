@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fladder/screens/materiais/materiais.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -181,6 +182,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                     contentPadding: padding,
                     label: detailsContext.localized.specialFeature(details.specialFeatures.length),
                     specialFeatures: details.specialFeatures),
+              MateriaisDoItem(itemId: details.id, padding: padding), // videoaulas.online
               if (false && details.related.isNotEmpty) // videoaulas.online: sem "Relacionados"
                 PosterRow(
                   posters: details.related,

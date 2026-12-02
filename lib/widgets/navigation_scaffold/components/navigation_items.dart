@@ -13,6 +13,9 @@ import 'package:fladder/models/library_filters_model.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
+import 'package:fladder/providers/views_provider.dart';
+import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/library_search/widgets/library_views.dart';
 import 'package:fladder/screens/metadata/refresh_metadata.dart';
@@ -371,10 +374,23 @@ class ViewNavigationItem extends ConsumerWidget {
 
     final actions = [
       ItemActionButton(
-        label: Text(context.localized.scanLibrary),
+        label: const Text('Atualizar biblioteca'),
         icon: const Icon(IconsaxPlusLinear.refresh),
         action: () => showRefreshPopup(context, view.id, view.name),
-      )
+      ),
+      // videoaulas.online: renomear e excluir biblioteca (so administrador)
+      if (ref.read(userProvider)?.policy?.isAdministrator == true) ...[
+        ItemActionButton(
+          label: const Text('Renomear'),
+          icon: const Icon(IconsaxPlusLinear.edit_2),
+          action: () => _renomearBiblioteca(context, ref, view),
+        ),
+        ItemActionButton(
+          label: const Text('Excluir'),
+          icon: const Icon(IconsaxPlusLinear.trash),
+          action: () => _excluirBiblioteca(context, ref, view),
+        ),
+      ],
     ];
     return CustomTooltip(
       tooltipContent: expandedSideBar
@@ -417,4 +433,56 @@ class ViewNavigationItem extends ConsumerWidget {
       ),
     );
   }
+}
+
+
+// videoaulas.online: renomear / excluir biblioteca (so a configuracao; os videos no NAS nao sao apagados)
+Future<void> _renomearBiblioteca(BuildContext context, WidgetRef ref, ViewModel view) async {
+  final ctrl = TextEditingController(text: view.name);
+  final novo = await showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Renomear biblioteca'),
+      content: TextField(controller: ctrl, autofocus: true, onSubmitted: (v) => Navigator.pop(c, v.trim())),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: const Text('Salvar')),
+      ],
+    ),
+  );
+  if (novo == null || novo.isEmpty || novo == view.name) return;
+  final api = ref.read(jellyApiProvider);
+  final r = await api.api.libraryVirtualFoldersNamePost(name: view.name, newName: novo, refreshLibrary: false);
+  if (context.mounted) {
+    FladderSnack.show(r.isSuccessful ? 'Biblioteca renomeada para "$novo"' : 'Não foi possível renomear', context: context);
+  }
+  await ref.read(viewsProvider.notifier).fetchViews();
+}
+
+Future<void> _excluirBiblioteca(BuildContext context, WidgetRef ref, ViewModel view) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text('Excluir a biblioteca "${view.name}"?'),
+      content: const Text(
+          'Ela sai do portal para todos os usuários. Os vídeos e arquivos no NAS NÃO são apagados — '
+          'dá para criar a biblioteca de novo depois.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(c).colorScheme.error),
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('Excluir'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final api = ref.read(jellyApiProvider);
+  final r = await api.api.libraryVirtualFoldersDelete(name: view.name, refreshLibrary: false);
+  if (context.mounted) {
+    FladderSnack.show(r.isSuccessful ? 'Biblioteca "${view.name}" excluída' : 'Não foi possível excluir', context: context);
+    if (r.isSuccessful) context.router.navigate(const DashboardRoute());
+  }
+  await ref.read(viewsProvider.notifier).fetchViews();
 }
