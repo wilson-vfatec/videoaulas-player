@@ -9,6 +9,7 @@ import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
@@ -112,6 +113,8 @@ Future<void> tirarDoContinuar(BuildContext context, WidgetRef ref, ItemBaseModel
 
 /// Continuar assistindo: as 10 ultimas aulas em andamento (numeradas como a fila).
 final continuarProvider = FutureProvider.autoDispose<List<ItemBaseModel>>((ref) async {
+  // recarrega junto com o "continuar" do Fladder (atualizacoes do servidor pelo websocket, retorno a tela)
+  ref.watch(dashboardProvider.select((s) => s.resumeVideo));
   try {
     final api = ref.read(jellyApiProvider);
     final r = await api.api.userItemsResumeGet(

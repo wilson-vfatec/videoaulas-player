@@ -79,6 +79,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   void _refresh() {
+    // videoaulas.online: as fileiras numeradas tem provider proprio (o do Fladder nao as recarrega)
+    ref.invalidate(continuarProvider);
+    ref.invalidate(top10Provider);
     ref.read(musicDashboardModeProvider)
         ? ref.read(musicDashboardProvider.notifier).fetchMusicHome(silent: true)
         : ref.read(dashboardProvider.notifier).refreshLoadedSections();
@@ -113,6 +116,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Future<void> _refreshHome() async {
     if (!mounted) return;
     _refreshing = true;
+    ref.invalidate(continuarProvider);
+    ref.invalidate(top10Provider);
     try {
       await ref.read(userProvider.notifier).updateInformation();
       await ref.read(dashboardProvider.notifier).refreshDashboard();
@@ -133,6 +138,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       if (antes == VideoPlayerState.fullScreen && agora != VideoPlayerState.fullScreen) {
         for (final ms in const [700, 2500]) {
           Future.delayed(Duration(milliseconds: ms), () {
+            if (mounted) ref.invalidate(continuarProvider);
             if (mounted) ref.read(dashboardProvider.notifier).refreshNextUpAndResume();
           });
         }
