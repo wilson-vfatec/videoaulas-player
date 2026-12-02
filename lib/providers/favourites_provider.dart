@@ -11,7 +11,6 @@ import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
-import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
 
 final favouritesProvider = StateNotifierProvider<FavouritesNotifier, FavouritesModel>((ref) {
@@ -66,42 +65,25 @@ class FavouritesNotifier extends StateNotifier<FavouritesModel> {
   }
 
   Future<void> _fetchMoviesAndSeries() async {
-    final views = ref.read(viewsProvider);
-
-    final mappedList = await Future.wait(views.dashboardViews.map((viewModel) => _loadLibrary(viewModel: viewModel)));
-
-    state = state.copyWith(
-        favourites: (mappedList
-                .expand((innerList) => innerList ?? [])
-                .where((item) => item != null)
-                .cast<ItemBaseModel>()
-                .toList())
-            .groupedItems);
-  }
-
-  Future<List<ItemBaseModel>?> _loadLibrary({ViewModel? viewModel}) async {
-    final kinds = [
+    // videoaulas.online: UMA consulta para todos os favoritos (antes eram 9 por biblioteca = ~400 pedidos)
+    final todos = await fetchTypes(null, [
       BaseItemKind.movie,
       BaseItemKind.episode,
       BaseItemKind.series,
+      BaseItemKind.season,
       BaseItemKind.video,
-      BaseItemKind.photo,
-      BaseItemKind.book,
-      BaseItemKind.photoalbum,
-      BaseItemKind.musicalbum,
-      BaseItemKind.audio,
-    ];
-    final futures = kinds.map((kind) => fetchTypes(viewModel?.id, [kind])).toList();
-    final results = await Future.wait(futures);
-    return results.expand((list) => list).toList();
+    ], limit: 200);
+    final vistos = <String>{};
+    final unicos = todos.where((i) => vistos.add('${i.type}|${i.name}|${i.parentId}')).toList();
+    state = state.copyWith(favourites: unicos.groupedItems);
   }
 
-  Future<List<ItemBaseModel>> fetchTypes(String? id, List<BaseItemKind>? includeItemTypes) async {
+  Future<List<ItemBaseModel>> fetchTypes(String? id, List<BaseItemKind>? includeItemTypes, {int limit = 15}) async {
     return (await api.itemsGet(
           parentId: id,
           isFavorite: true,
           recursive: true,
-          limit: 15,
+          limit: limit,
           fields: [
             ItemFields.overview,
             ItemFields.genres,

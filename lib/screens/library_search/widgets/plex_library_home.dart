@@ -131,29 +131,36 @@ class PlexLibraryRows extends ConsumerWidget {
       error: (e, _) => SliverFillRemaining(child: Center(child: Text('Não foi possível carregar: $e'))),
       data: (rows) => rows.isEmpty
           ? const SliverFillRemaining(child: Center(child: Text('Nenhuma aula nesta biblioteca ainda.')))
-          : SliverList.list(
-              children: rows
-                  .map((row) => Padding(
-                        padding: const EdgeInsets.only(bottom: 28),
-                        child: HorizontalList<ItemBaseModel>(
-                          label: row.label,
-                          items: row.items,
-                          height: _PlexCard.height,
-                          contentPadding: EdgeInsetsDirectional.only(start: start, end: 24).resolve(Directionality.of(context)),
-                          itemBuilder: (context, i) => _PlexCard(item: row.items[i]),
-                        ),
-                      ))
-                  .toList(),
-            ),
+          : SliverLayoutBuilder(builder: (context, constraints) {
+              // videoaulas.online: largura das miniaturas calculada para caber um numero inteiro por tela
+              const gap = 8.0; // mesmo espacamento do HorizontalList
+              final avail = constraints.crossAxisExtent - start - 24;
+              final cols = ((avail + gap) / (300 + gap)).floor().clamp(2, 8);
+              final cardW = (avail - gap * (cols - 1)) / cols;
+              return SliverList.list(
+                children: rows
+                    .map((row) => Padding(
+                          padding: const EdgeInsets.only(bottom: 28),
+                          child: HorizontalList<ItemBaseModel>(
+                            label: row.label,
+                            items: row.items,
+                            height: cardW * 9 / 16 + 52,
+                            contentPadding:
+                                EdgeInsetsDirectional.only(start: start, end: 24).resolve(Directionality.of(context)),
+                            itemBuilder: (context, i) => _PlexCard(item: row.items[i], width: cardW),
+                          ),
+                        ))
+                    .toList(),
+              );
+            }),
     );
   }
 }
 
 class _PlexCard extends ConsumerStatefulWidget {
-  static const double width = 360;
-  static const double height = width * 9 / 16 + 52;
   final ItemBaseModel item;
-  const _PlexCard({required this.item});
+  final double width;
+  const _PlexCard({required this.item, this.width = 360});
 
   @override
   ConsumerState<_PlexCard> createState() => _PlexCardState();
@@ -169,7 +176,7 @@ class _PlexCardState extends ConsumerState<_PlexCard> {
     final sub = item is EpisodeModel ? item.seriesName : null;
     final progress = item.userData.progress;
     return SizedBox(
-      width: _PlexCard.width,
+      width: widget.width,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => hover = true),

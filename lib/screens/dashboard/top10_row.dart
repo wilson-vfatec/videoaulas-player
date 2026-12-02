@@ -6,28 +6,40 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
 
-/// Os 5 ultimos videos assistidos pelo usuario (vistos ou em andamento), do mais recente ao mais antigo.
+const filaNome = 'Minha fila';
+
+/// "Minha fila": playlist do usuario com os videos programados para assistir (na ordem da fila).
+/// Se ainda nao existir, e criada vazia. Para enfileirar: menu da aula > Adicionar a playlist > Minha fila.
 final top10Provider = FutureProvider.autoDispose<List<ItemBaseModel>>((ref) async {
   try {
     final api = ref.read(jellyApiProvider);
-    final r = await api.api.usersUserIdItemsGet(
-      userId: api.account?.id,
+    final uid = api.account?.id;
+    final pl = await api.api.usersUserIdItemsGet(
+      userId: uid,
       recursive: true,
-      includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
-      sortBy: [ItemSortBy.dateplayed],
-      sortOrder: [SortOrder.descending],
-      limit: 15,
+      includeItemTypes: [BaseItemKind.playlist],
+      searchTerm: filaNome,
+    );
+    var id = pl.body?.items?.firstWhere((e) => e.name == filaNome, orElse: () => const BaseItemDto()).id;
+    if (id == null) {
+      await api.api.playlistsPost(body: CreatePlaylistDto(name: filaNome, ids: const [], userId: uid));
+      return [];
+    }
+    final r = await api.api.playlistsPlaylistIdItemsGet(
+      playlistId: id,
+      userId: uid,
+      limit: 10,
       enableUserData: true,
       enableImageTypes: [ImageType.primary, ImageType.thumb],
       imageTypeLimit: 1,
     );
-    final items = r.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
-    return items.where((e) => e.userData.lastPlayed != null).take(5).toList();
+    return r.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
   } catch (_) {
     return [];
   }
@@ -44,7 +56,7 @@ class Top10Row extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: HorizontalList<ItemBaseModel>(
-        label: 'Últimos 5 vídeos assistidos',
+        label: 'Minha fila',
         items: items,
         height: 170,
         contentPadding: padding,
