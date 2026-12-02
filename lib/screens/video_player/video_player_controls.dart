@@ -97,6 +97,14 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     super.initState();
     timer.reset();
     _lastSelectedSubtitleIndex = null;
+    // videoaulas.online: a aula ja abre em tela cheia (o navegador permite logo apos o clique em reproduzir)
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !kIsWeb) return;
+      if (ref.read(mediaPlaybackProvider).fullScreen) return;
+      try {
+        await fullScreenHelper.toggleFullScreen(ref);
+      } catch (_) {}
+    });
   }
 
   @override

@@ -78,7 +78,7 @@ class SideNavigationRail extends ConsumerWidget {
         )) &&
         !topBarNoBlurRoutes.contains(context.router.current.name);
 
-    final blurWidth = (shouldExpand ? expandedWidth : collapsedWidth) + 25;
+    final blurWidth = (shouldExpand ? expandedWidth : collapsedWidth); // videoaulas.online: fundo solido
 
     final surfaceColor = Theme.of(context).colorScheme.surface;
 
@@ -125,12 +125,11 @@ class SideNavigationRail extends ConsumerWidget {
                         end: isRtl ? Alignment.centerLeft : Alignment.centerRight,
                         colors: [
                           surfaceColor.withAlpha(255),
-                          surfaceColor.withAlpha(175),
-                          surfaceColor.withAlpha(0),
+                          surfaceColor.withAlpha(255),
                         ],
                       ),
                     ),
-                    child: useBlurredBackground
+                    child: false && useBlurredBackground
                         ? ShaderMask(
                             shaderCallback: (bounds) {
                               return LinearGradient(
