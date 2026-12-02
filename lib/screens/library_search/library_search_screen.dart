@@ -570,7 +570,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
             extendBody: true,
             backgroundColor: Colors.transparent,
             extendBodyBehindAppBar: true,
-            bottomNavigationBar: !showPlexRows && AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
+            bottomNavigationBar: libraryRoot == null && AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
                 ? HideOnScroll(
                     controller: scrollController,
                     visibleBuilder: (visible) => BottomMenuBar(
@@ -610,8 +610,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                       controller: scrollController,
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
-                        if (showPlexRows) const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                        if (!showPlexRows)
+                        if (libraryRoot != null) const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                        if (libraryRoot == null)
                         PinnedHeaderSliver(
                           child: HideOnScroll(
                             controller: scrollController,
@@ -679,7 +679,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                         if (showPlexRows)
                           PlexLibraryRows(parentId: libraryRoot.id, libraryName: libraryRoot.name)
                         else ...[
-                        if (AdaptiveLayout.of(context).isDesktop)
+                        if (AdaptiveLayout.of(context).isDesktop && libraryRoot == null)
                           const SliverToBoxAdapter(
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.end,

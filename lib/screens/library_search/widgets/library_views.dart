@@ -118,16 +118,23 @@ class LibraryViews extends ConsumerWidget {
       case LibraryViewTypes.grid:
         Widget createGrid(List<ItemBaseModel> items) {
           final width = MediaQuery.of(context).size.width;
-          final cellWidth = (width / posterSize).floorToDouble();
-          final crossAxisCount = ((width / cellWidth).floor()).clamp(2, 10);
+          final ratio = items.getMostCommonType.aspectRatio;
+          final wide = ratio > 1.2;
+          // videoaulas.online: miniaturas 16:9 grandes (como no Plex): ~300px cada, titulo abaixo
+          final usable = width - AdaptiveLayout.of(context).sideBarWidth - 48;
+          final cellWidth = wide ? 0.0 : (width / posterSize).floorToDouble();
+          final crossAxisCount = wide
+              ? ((usable + 16) / (300 + 16)).floor().clamp(2, 7)
+              : ((width / cellWidth).floor()).clamp(2, 10);
+          final wideCellW = (usable - 16 * (crossAxisCount - 1)) / crossAxisCount;
           return GridFocusTraveler(
             itemCount: items.length,
             crossAxisCount: crossAxisCount,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: items.getMostCommonType.aspectRatio,
+              crossAxisSpacing: wide ? 16 : 8,
+              mainAxisSpacing: wide ? 20 : 8,
+              childAspectRatio: wide ? wideCellW / (wideCellW / ratio + 44) : ratio,
             ),
             itemBuilder: (other, selectedIndex, index) {
               final item = items[index];
