@@ -201,7 +201,7 @@ class FocusButtonState extends State<FocusButton> {
               final hasFocus = widget.forceFocusOutline ? true : value;
               // videoaulas.online: ao receber foco a miniatura cresce um pouco (estilo Netflix)
               return AnimatedScale(
-                scale: hasFocus && widget.visualizeFocus ? 1.06 : 1.0,
+                scale: 1.0,
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOut,
                 child: AnimatedContainer(

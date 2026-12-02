@@ -210,12 +210,18 @@ extension ItemBaseModelExtensions on ItemBaseModel {
             label: Text(playButtonLabel(context.localized)),
           ),
       // videoaulas.online: fila de exibicao do usuario logado
-      if (this is EpisodeModel || this is MovieModel || this is SeriesModel || this is SeasonModel)
+      if (this is EpisodeModel || this is MovieModel || this is SeriesModel || this is SeasonModel) ...[
+        ItemActionButton(
+          action: () => adicionarNaFila(context, ref, this, aSeguir: true),
+          icon: const Icon(IconsaxPlusLinear.next),
+          label: const Text('Reproduzir a seguir'),
+        ),
         ItemActionButton(
           action: () => adicionarNaFila(context, ref, this),
           icon: const Icon(IconsaxPlusLinear.task_square),
-          label: const Text('Adicionar à fila de exibição'),
+          label: const Text('Adicionar à fila'),
         ),
+      ],
       if (!exclude.contains(ItemActions.addToQueue))
         if (this is AudioModel || this is AlbumModel || this is ArtistModel)
           ItemActionButton(

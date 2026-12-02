@@ -33,15 +33,28 @@ Future<String?> filaId(Ref ref, {bool criar = true}) async {
 
 final filaIdProvider = FutureProvider.autoDispose<String?>((ref) => filaId(ref));
 
-/// Adiciona o video (ou curso) ao fim da fila de exibicao do usuario logado.
-Future<void> adicionarNaFila(BuildContext context, WidgetRef ref, ItemBaseModel item) async {
+/// Adiciona o video (ou curso) a fila de exibicao do usuario logado.
+/// [aSeguir] = "fura-fila": coloca o video na primeira posicao.
+Future<void> adicionarNaFila(BuildContext context, WidgetRef ref, ItemBaseModel item, {bool aSeguir = false}) async {
   try {
     final id = await ref.read(filaIdProvider.future);
     if (id == null) throw Exception('fila nao encontrada');
     final api = ref.read(jellyApiProvider);
-    await api.api.playlistsPlaylistIdItemsPost(playlistId: id, ids: [item.id], userId: api.account?.id);
+    final uid = api.account?.id;
+    await api.api.playlistsPlaylistIdItemsPost(playlistId: id, ids: [item.id], userId: uid);
+    if (aSeguir) {
+      final itens = (await api.api.playlistsPlaylistIdItemsGet(playlistId: id, userId: uid)).body?.items ?? [];
+      final entrada = itens.lastWhere((e) => e.id == item.id, orElse: () => const BaseItemDto());
+      if (entrada.playlistItemId != null) {
+        await api.api.playlistsPlaylistIdItemsItemIdMoveNewIndexPost(
+            playlistId: id, itemId: entrada.playlistItemId, newIndex: 0);
+      }
+    }
     ref.invalidate(top10Provider);
-    if (context.mounted) FladderSnack.show('Adicionado à fila de exibição: ${item.name}', context: context);
+    if (context.mounted) {
+      FladderSnack.show(aSeguir ? 'Vai reproduzir a seguir: ${item.name}' : 'Adicionado à fila: ${item.name}',
+          context: context);
+    }
   } catch (e) {
     if (context.mounted) FladderSnack.show('Não foi possível adicionar à fila', context: context);
   }
@@ -165,7 +178,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
                 left: numW - 30,
                 bottom: 8,
                 child: AnimatedScale(
-                  scale: hover ? 1.06 : 1.0,
+                  scale: 1.0,
                   duration: const Duration(milliseconds: 180),
                   child: Container(
                     width: thumbW,

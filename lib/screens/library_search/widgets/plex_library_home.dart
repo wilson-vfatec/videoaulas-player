@@ -187,7 +187,7 @@ class _PlexCardState extends ConsumerState<_PlexCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AnimatedScale(
-                scale: hover ? 1.06 : 1.0,
+                scale: 1.0,
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOut,
                 child: AspectRatio(

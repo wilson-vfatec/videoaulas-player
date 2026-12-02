@@ -15,6 +15,7 @@ import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
 import 'package:fladder/util/list_padding.dart';
+import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/widgets/shared/enum_selection.dart';
@@ -412,6 +413,22 @@ class EpisodePoster extends ConsumerWidget {
                   ),
               ],
               focusedOverlays: [
+                // videoaulas.online: botao de play redondo no centro (estilo Plex)
+                if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer)
+                  Center(
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      shape: const CircleBorder(side: BorderSide(color: Colors.white70, width: 1.5)),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => episode.play(context, ref),
+                        child: const SizedBox.square(
+                          dimension: 52,
+                          child: Icon(Icons.play_arrow_rounded, size: 34, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer && actions.isNotEmpty)
                   ExcludeFocus(
                     child: Align(
