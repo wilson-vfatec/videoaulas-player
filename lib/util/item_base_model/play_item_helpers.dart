@@ -2,6 +2,7 @@ import 'dart:developer';
 import 'dart:math' show Random, min;
 
 import 'package:flutter/foundation.dart';
+import 'package:web/web.dart' as web;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:async/async.dart';
@@ -600,8 +601,27 @@ Future<void> _playInstantMix(
       );
 }
 
+/// videoaulas.online: no celular a aula abre em tela cheia (pedido feito no toque, que o navegador aceita)
+void telaCheiaNoCelular(BuildContext context) {
+  if (!kIsWeb) return;
+  if (AdaptiveLayout.viewSizeOf(context) != ViewSize.phone) return;
+  try {
+    if (web.document.fullscreenElement == null) web.document.documentElement?.requestFullscreen();
+  } catch (_) {}
+}
+
 extension ItemBaseModelExtensions on ItemBaseModel? {
   Future<void> play(
+    BuildContext context,
+    WidgetRef ref, {
+    Duration? startPosition,
+    bool showPlaybackOption = false,
+  }) async {
+    telaCheiaNoCelular(context);
+    return _playInterno(context, ref, startPosition: startPosition, showPlaybackOption: showPlaybackOption);
+  }
+
+  Future<void> _playInterno(
     BuildContext context,
     WidgetRef ref, {
     Duration? startPosition,

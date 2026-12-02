@@ -218,6 +218,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ),
               },
+              SliverToBoxAdapter(child: ContinuarRow(padding: padding)),
               SliverToBoxAdapter(child: Top10Row(padding: padding)),
               SliverToBoxAdapter(child: ColecoesRows(padding: padding)),
               ...[
@@ -237,7 +238,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           ),
                       ],
                     DashboardSorting.nextUp => [
-                        if (resumeVideo.isNotEmpty &&
+                        if (false && // videoaulas.online: "Continuar assistindo" agora e numerado (ContinuarRow)
+                            resumeVideo.isNotEmpty &&
                             (homeSettings.nextUp == HomeNextUp.cont || homeSettings.nextUp == HomeNextUp.separate))
                           PosterRow(
                             tvMode: useTVExpandedLayout,

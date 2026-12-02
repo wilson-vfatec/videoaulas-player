@@ -221,6 +221,12 @@ extension ItemBaseModelExtensions on ItemBaseModel {
           icon: const Icon(IconsaxPlusLinear.task_square),
           label: const Text('Adicionar à fila'),
         ),
+        if (filaEntradas.containsKey(id))
+          ItemActionButton(
+            action: () => tirarDaFila(context, ref, this),
+            icon: const Icon(IconsaxPlusLinear.task_square),
+            label: const Text('Tirar da fila de exibição'),
+          ),
       ],
       if (!exclude.contains(ItemActions.addToQueue))
         if (this is AudioModel || this is AlbumModel || this is ArtistModel)

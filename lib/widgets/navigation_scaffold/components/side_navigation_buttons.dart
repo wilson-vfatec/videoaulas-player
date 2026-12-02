@@ -14,6 +14,8 @@ import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/playlist_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:auto_route/auto_route.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/materiais/materiais.dart';
 import 'package:fladder/screens/settings/filters/filters_dialog_popup.dart';
@@ -57,6 +59,26 @@ class SideNavigationButtons extends ConsumerWidget {
       musicDashboard ? FilterSortKey.musicDashboard : FilterSortKey.sideBar,
     ));
 
+    final Widget? cabecalhoVideoaulas = views.isEmpty ? null : LabelDivider(
+          label: 'Videoaulas',
+          shouldExpand: shouldExpand,
+          // videoaulas.online: "..." para criar biblioteca a partir de uma pasta do NAS
+          action: ref.read(userProvider)?.policy?.isAdministrator == true
+              ? PopupMenuButton<String>(
+                  tooltip: 'Opções',
+                  icon: const Icon(Icons.more_horiz, size: 18),
+                  onSelected: (_) =>
+                      novaBiblioteca(context, ref, aoCriar: () => ref.read(viewsProvider.notifier).fetchViews()),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                        value: 'nova',
+                        child: ListTile(
+                            dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Nova biblioteca…'))),
+                  ],
+                )
+              : null,
+        );
+
     final List<Widget> navItems = [
       if (filters.isNotEmpty)
         LabelDivider(
@@ -84,26 +106,6 @@ class SideNavigationButtons extends ConsumerWidget {
           );
         },
       ),
-      if (views.isNotEmpty)
-        LabelDivider(
-          label: 'Videoaulas',
-          shouldExpand: shouldExpand,
-          // videoaulas.online: "..." para criar biblioteca a partir de uma pasta do NAS
-          action: ref.read(userProvider)?.policy?.isAdministrator == true
-              ? PopupMenuButton<String>(
-                  tooltip: 'Opções',
-                  icon: const Icon(Icons.more_horiz, size: 18),
-                  onSelected: (_) =>
-                      novaBiblioteca(context, ref, aoCriar: () => ref.read(viewsProvider.notifier).fetchViews()),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                        value: 'nova',
-                        child: ListTile(
-                            dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Nova biblioteca…'))),
-                  ],
-                )
-              : null,
-        ),
       if (musicDashboard) ...[
         ...buildMusicDashboardNavItems(
           context,
@@ -159,8 +161,11 @@ class SideNavigationButtons extends ConsumerWidget {
         ),
         if (largeBar) ...[
           // videoaulas.online: lateral expandida mostra todas as bibliotecas com barra de rolagem (como no Plex)
-          if (useOverflow && shouldExpand)
-            Expanded(child: _ScrollableNavItems(children: navItems))
+          if (useOverflow && shouldExpand) ...[
+            // videoaulas.online: "Videoaulas" fixo + busca; so a lista de colecoes rola
+            if (cabecalhoVideoaulas != null) cabecalhoVideoaulas,
+            Expanded(child: _ScrollableNavItems(children: navItems, comBusca: true)),
+          ]
           else if (useOverflow)
             Flexible(
               child: SimpleOverflowWidget(
@@ -297,7 +302,8 @@ class SideNavigationButtons extends ConsumerWidget {
 
 class _ScrollableNavItems extends StatefulWidget {
   final List<Widget> children;
-  const _ScrollableNavItems({required this.children});
+  final bool comBusca;
+  const _ScrollableNavItems({required this.children, this.comBusca = false});
 
   @override
   State<_ScrollableNavItems> createState() => _ScrollableNavItemsState();
@@ -305,6 +311,7 @@ class _ScrollableNavItems extends StatefulWidget {
 
 class _ScrollableNavItemsState extends State<_ScrollableNavItems> {
   final controller = ScrollController();
+  String busca = '';
 
   @override
   void dispose() {
@@ -314,14 +321,46 @@ class _ScrollableNavItemsState extends State<_ScrollableNavItems> {
 
   @override
   Widget build(BuildContext context) {
-    return Scrollbar(
+    final itens = busca.isEmpty
+        ? widget.children
+        : widget.children
+            .where((w) => w is ViewNavigationItem && w.view.name.toLowerCase().contains(busca.toLowerCase()))
+            .toList();
+    final lista = Scrollbar(
       controller: controller,
       thumbVisibility: true,
       child: ListView(
         controller: controller,
         padding: const EdgeInsets.only(right: 10, bottom: 8),
-        children: widget.children,
+        children: itens,
       ),
+    );
+    if (!widget.comBusca) return lista;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 2, 14, 8),
+          child: TextField(
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              hintText: 'Buscar nas videoaulas…',
+              hintStyle: const TextStyle(fontSize: 13),
+              prefixIcon: const Icon(Icons.search, size: 18),
+              isDense: true,
+              filled: true,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            ),
+            onChanged: (v) => setState(() => busca = v.trim()),
+            // Enter: busca os videos dentro das colecoes
+            onSubmitted: (v) {
+              if (v.trim().isNotEmpty) context.router.navigate(LibrarySearchRoute(query: v.trim()));
+            },
+          ),
+        ),
+        Expanded(child: lista),
+      ],
     );
   }
 }

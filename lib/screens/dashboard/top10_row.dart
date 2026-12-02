@@ -75,11 +75,66 @@ final top10Provider = FutureProvider.autoDispose<List<ItemBaseModel>>((ref) asyn
       enableImageTypes: [ImageType.primary, ImageType.thumb],
       imageTypeLimit: 1,
     );
+    filaEntradas
+      ..clear()
+      ..addAll({for (final e in r.body?.items ?? []) if (e.id != null && e.playlistItemId != null) e.id!: e.playlistItemId!});
     return r.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
   } catch (_) {
     return [];
   }
 });
+
+/// id do item -> id da entrada na playlist (para "Tirar da fila")
+final Map<String, String> filaEntradas = {};
+
+Future<void> tirarDaFila(BuildContext context, WidgetRef ref, ItemBaseModel item) async {
+  final api = ref.read(jellyApiProvider);
+  final id = await ref.read(filaIdProvider.future);
+  final entrada = filaEntradas[item.id];
+  if (id == null || entrada == null) return;
+  await api.api.playlistsPlaylistIdItemsDelete(playlistId: id, entryIds: [entrada]);
+  ref.invalidate(top10Provider); // recarrega e renumera
+  if (context.mounted) FladderSnack.show('Tirado da fila: ${item.name}', context: context);
+}
+
+/// Continuar assistindo: as 10 ultimas aulas em andamento (numeradas como a fila).
+final continuarProvider = FutureProvider.autoDispose<List<ItemBaseModel>>((ref) async {
+  try {
+    final api = ref.read(jellyApiProvider);
+    final r = await api.api.userItemsResumeGet(
+      userId: api.account?.id,
+      limit: 10,
+      mediaTypes: [MediaType.video],
+      enableUserData: true,
+      enableImageTypes: [ImageType.primary, ImageType.thumb],
+      imageTypeLimit: 1,
+    );
+    return r.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
+  } catch (_) {
+    return [];
+  }
+});
+
+class ContinuarRow extends ConsumerWidget {
+  final EdgeInsets padding;
+  const ContinuarRow({required this.padding, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(continuarProvider).value ?? [];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: HorizontalList<ItemBaseModel>(
+        label: 'Continuar assistindo',
+        items: items,
+        height: 170,
+        contentPadding: padding,
+        itemBuilder: (context, i) => _Top10Card(position: i + 1, item: items[i]),
+      ),
+    );
+  }
+}
 
 class Top10Row extends ConsumerWidget {
   final EdgeInsets padding;
@@ -111,7 +166,7 @@ class Top10Row extends ConsumerWidget {
         items: items,
         height: 170,
         contentPadding: padding,
-        itemBuilder: (context, i) => _Top10Card(position: i + 1, item: items[i]),
+        itemBuilder: (context, i) => _Top10Card(position: i + 1, item: items[i], naFila: true),
       ),
     );
   }
@@ -120,7 +175,8 @@ class Top10Row extends ConsumerWidget {
 class _Top10Card extends ConsumerStatefulWidget {
   final int position;
   final ItemBaseModel item;
-  const _Top10Card({required this.position, required this.item});
+  final bool naFila;
+  const _Top10Card({required this.position, required this.item, this.naFila = false});
 
   @override
   ConsumerState<_Top10Card> createState() => _Top10CardState();
@@ -237,6 +293,25 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
                               ),
                             ),
                           ),
+                          if (widget.naFila)
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: AnimatedOpacity(
+                                opacity: hover ? 1 : 0,
+                                duration: const Duration(milliseconds: 150),
+                                child: Material(
+                                  color: Colors.black.withValues(alpha: 0.7),
+                                  shape: const CircleBorder(),
+                                  child: IconButton(
+                                    tooltip: 'Tirar da fila de exibição',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white),
+                                    onPressed: () => tirarDaFila(context, ref, widget.item),
+                                  ),
+                                ),
+                              ),
+                            ),
                           if (widget.item.userData.progress > 0)
                             Align(
                               alignment: Alignment.bottomCenter,
