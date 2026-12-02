@@ -134,6 +134,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
         fontSize: 190,
         height: 0.8,
         fontWeight: FontWeight.w800,
+        fontVariations: const [FontVariation('wght', 800)],
         letterSpacing: -12,
         foreground: p,
       );
@@ -165,20 +166,17 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
                 child: Stack(
                   children: [
                     Text('${widget.position}', style: _numStyle(Paint()..color = cs.surface)),
-                    ShaderMask(
-                      blendMode: BlendMode.srcIn,
-                      shaderCallback: (r) => const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFF3C3C3C), Color(0xFF7A7A7A)],
-                      ).createShader(r),
-                      child: Text(
-                        '${widget.position}',
-                        style: _numStyle(Paint()
-                          ..style = PaintingStyle.stroke
-                          ..strokeWidth = 1.8
-                          ..color = Colors.white),
-                      ),
+                    // contorno em degrade (shader direto no pincel: cobre o glifo inteiro, sem pontas brancas)
+                    Text(
+                      '${widget.position}',
+                      style: _numStyle(Paint()
+                        ..style = PaintingStyle.stroke
+                        ..strokeWidth = 1.8
+                        ..shader = const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFF3C3C3C), Color(0xFF8A8A8A)],
+                        ).createShader(const Rect.fromLTWH(0, -40, 400, 240))),
                     ),
                   ],
                 ),
