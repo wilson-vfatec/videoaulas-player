@@ -251,13 +251,6 @@ class _PlexTopBar extends StatelessWidget {
           const SizedBox(width: 8),
           SizedBox(width: (width * 0.34).clamp(200.0, 480.0), child: _PlexSearchPill(fallback: searchFallback)),
           const Spacer(),
-          // videoaulas.online: materiais (PDF/PPT/planilhas) das pastas do NAS
-          TextButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MateriaisScreen())),
-            icon: Icon(Icons.library_books_outlined, color: cs.onSurface, size: 20),
-            label: Text('Materiais', style: TextStyle(color: cs.onSurface)),
-          ),
-          const SizedBox(width: 4),
           // videoaulas.online: configuracoes (engrenagem) e usuario no canto superior direito
           IconButton(
             tooltip: context.localized.settings,
