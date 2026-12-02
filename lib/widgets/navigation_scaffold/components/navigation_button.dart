@@ -79,12 +79,12 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
             ),
           ),
           child: DefaultTextStyle(
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: foreGroundColor, fontSize: 15) ??
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: foreGroundColor, fontSize: 13.5, fontWeight: FontWeight.w400) ??
                 TextStyle(color: foreGroundColor),
             child: IconTheme(
               data: IconThemeData(
                 color: foreGroundColor,
-                size: 21,
+                size: 20,
               ),
               child: ExcludeFocusTraversal(
                 child: widget.horizontal

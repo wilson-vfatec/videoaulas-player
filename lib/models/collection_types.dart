@@ -97,10 +97,11 @@ extension CollectionTypeExtension on CollectionType? {
     switch (this) {
       case CollectionType.music:
         return outlined ? IconsaxPlusLinear.music_square : IconsaxPlusBold.music_square;
+      // videoaulas.online: icones no estilo Plex - camera (lista de aulas) e monitor (curso com modulos)
       case CollectionType.movies:
-        return outlined ? IconsaxPlusLinear.video_horizontal : IconsaxPlusBold.video_horizontal;
+        return outlined ? Icons.videocam_outlined : Icons.videocam_rounded;
       case CollectionType.tvshows:
-        return outlined ? IconsaxPlusLinear.video_vertical : IconsaxPlusBold.video_vertical;
+        return outlined ? Icons.desktop_windows_outlined : Icons.desktop_windows_rounded;
       case CollectionType.boxsets:
         return outlined ? IconsaxPlusLinear.box : IconsaxPlusBold.box;
       case CollectionType.folders:
