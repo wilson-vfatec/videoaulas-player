@@ -236,7 +236,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             posters: tvChannels,
                           ),
                       ],
-                    DashboardSorting.nextUp when true => <Widget>[], // videoaulas.online: sem a secao Proximo
                     DashboardSorting.nextUp => [
                         if (resumeVideo.isNotEmpty &&
                             (homeSettings.nextUp == HomeNextUp.cont || homeSettings.nextUp == HomeNextUp.separate))
@@ -262,7 +261,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             label: context.localized.dashboardContinueReading,
                             posters: resumeBooks,
                           ),
-                        if (dashboardData.nextUp.isNotEmpty &&
+                        if (false && // videoaulas.online: sem a secao "Proximo" (mantem o "Continuar assistindo")
+                            dashboardData.nextUp.isNotEmpty &&
                             (homeSettings.nextUp == HomeNextUp.nextUp || homeSettings.nextUp == HomeNextUp.separate))
                           PosterRow(
                             tvMode: useTVExpandedLayout,
@@ -270,7 +270,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             label: context.localized.nextUp,
                             posters: dashboardData.nextUp,
                           ),
-                        if ([...allResume, ...dashboardData.nextUp].isNotEmpty &&
+                        if (false &&
+                            [...allResume, ...dashboardData.nextUp].isNotEmpty &&
                             homeSettings.nextUp == HomeNextUp.combined)
                           PosterRow(
                             tvMode: useTVExpandedLayout,
