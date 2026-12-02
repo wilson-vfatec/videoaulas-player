@@ -69,7 +69,7 @@ class PosterWidget extends ConsumerWidget {
     final ratio = aspectRatio ?? AdaptiveLayout.poster(context).ratio;
     // videoaulas.online: a proporcao vale so para a imagem (tela da aula inteira, sem corte);
     // o titulo fica abaixo, fora da imagem.
-    final titleHeight = (!inlineTitle && underTitle && ratio > 1.2) ? 40.0 : 0.0;
+    final titleHeight = (!inlineTitle && underTitle && ratio > 1.2) ? 42.0 : 0.0;
     Widget sized(Widget child) => titleHeight == 0
         ? AspectRatio(aspectRatio: ratio, child: child)
         : LayoutBuilder(builder: (context, c) {
@@ -101,11 +101,13 @@ class PosterWidget extends ConsumerWidget {
               showSyncStatus: showSyncStatus,
             ),
           ),
-          if (!inlineTitle && underTitle && poster is EpisodeModel)
-            // videoaulas.online: como no Plex - nome da aula e, abaixo, o curso em cinza
+          if (!inlineTitle && underTitle && (poster is EpisodeModel || titleHeight > 0))
+            // videoaulas.online: como no Plex - nome da aula e, abaixo, o curso/duracao em cinza.
+            // Altura fixa para todas as miniaturas da fileira ficarem do mesmo tamanho.
             ExcludeFocus(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 2),
+              child: Container(
+                height: titleHeight > 0 ? titleHeight : null,
+                padding: const EdgeInsets.only(top: 4),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -115,7 +117,11 @@ class PosterWidget extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w400)),
                     if (maxLines > 1)
-                      Text((poster as EpisodeModel).seriesName ?? "",
+                      Text(
+                          switch (poster) {
+                            EpisodeModel e => e.seriesName ?? "",
+                            _ => poster.subTextShort(context.localized) ?? poster.subText ?? "",
+                          },
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(

@@ -28,6 +28,7 @@ import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/dashboard/home_banner_widget.dart';
 import 'package:fladder/screens/dashboard/music_dashboard_screen.dart';
 import 'package:fladder/screens/dashboard/top10_row.dart';
+import 'package:fladder/screens/dashboard/collections_rows.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/media/poster_row.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
@@ -218,6 +219,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
               },
               SliverToBoxAdapter(child: Top10Row(padding: padding)),
+              SliverToBoxAdapter(child: ColecoesRows(padding: padding)),
               ...[
                 for (final section in visibleSections)
                   ...switch (section) {
