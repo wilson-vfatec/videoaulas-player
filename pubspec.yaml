@@ -245,6 +245,10 @@ flutter:
         - asset: assets/fonts/rubik/Rubik-Italic-VariableFont_wght.ttf
           style: italic
 
+    - family: Montserrat
+      fonts:
+        - asset: assets/fonts/montserrat/Montserrat.ttf
+
     - family: OpenSans
       fonts:
         - asset: assets/fonts/opensans/OpenSans.ttf

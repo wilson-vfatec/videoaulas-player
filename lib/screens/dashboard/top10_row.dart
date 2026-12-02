@@ -130,11 +130,11 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
   bool hover = false;
 
   TextStyle _numStyle(Paint p) => TextStyle(
-        fontFamily: 'Rubik',
-        fontSize: 196,
-        height: 0.78,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -10,
+        fontFamily: 'Montserrat',
+        fontSize: 190,
+        height: 0.8,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -12,
         foreground: p,
       );
 
@@ -170,13 +170,13 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
                       shaderCallback: (r) => const LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0xFF4A4A4A), Color(0xFF9A9A9A)],
+                        colors: [Color(0xFF3C3C3C), Color(0xFF7A7A7A)],
                       ).createShader(r),
                       child: Text(
                         '${widget.position}',
                         style: _numStyle(Paint()
                           ..style = PaintingStyle.stroke
-                          ..strokeWidth = 2.2
+                          ..strokeWidth = 1.8
                           ..color = Colors.white),
                       ),
                     ),
