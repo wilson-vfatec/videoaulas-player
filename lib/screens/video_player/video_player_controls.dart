@@ -342,6 +342,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     IconButton(
+                      tooltip: 'Minimizar',
                       onPressed: () => minimizePlayer(context),
                       icon: const Icon(
                         IconsaxPlusLinear.arrow_down_1,
@@ -367,14 +368,15 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                           ],
                         ),
                       ),
-                    if (initInputDevice == InputDevice.touch)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Tooltip(
-                            message: context.localized.stop,
-                            child: IconButton(
-                                onPressed: () => closePlayer(), icon: const Icon(IconsaxPlusLinear.close_square))),
-                      ),
+                    // videoaulas.online: botao Fechar aula sempre visivel no canto superior direito
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Tooltip(
+                          message: 'Fechar aula',
+                          child: IconButton(
+                              onPressed: () => closePlayer(),
+                              icon: const Icon(Icons.close_rounded, size: 30, color: Colors.white))),
+                    ),
                   ],
                 ),
               ),
