@@ -232,14 +232,8 @@ class ContinuarLendoRow extends ConsumerWidget {
               fit: StackFit.expand,
               children: [
                 Center(child: Icon(Icons.picture_as_pdf_outlined, size: 48, color: const Color(0xFFE5534B))),
-                if (m.miniatura != null)
-                  Image.network(Uri.base.resolve(m.miniatura!).toString(),
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.medium,
-                      frameBuilder: (_, child, frame, sincrono) => frame == null && !sincrono
-                          ? const SizedBox.shrink()
-                          : ColoredBox(color: const Color(0xFF0B0C0E), child: child),
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                // capa da pagina onde o usuario parou (a 1a pagina se ainda nao virou nenhuma)
+                if (m.miniatura != null) CapaPdf(m.pagina > 1 ? '${m.miniatura!}&p=${m.pagina}' : m.miniatura!),
                 Positioned(
                   left: 6,
                   top: 6,

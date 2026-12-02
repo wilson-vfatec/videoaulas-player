@@ -24,4 +24,17 @@ window.addEventListener('load', async () => {
       if (v.currentScaleValue === 'page-width') v.currentScale = v.currentScale * 0.8;
     }, 0);
   });
+  // avisa o portal (janela de fora) a pagina atual: guarda onde parou e a capa do "Continuar lendo"
+  let espera = null;
+  const avisar = () => {
+    const pagina = app.page, paginas = app.pagesCount;
+    if (window.parent !== window && pagina) {
+      window.parent.postMessage({ tipo: 'va-pagina', pagina, paginas }, location.origin);
+    }
+  };
+  app.eventBus.on('pagechanging', () => {
+    clearTimeout(espera);
+    espera = setTimeout(avisar, 1500);
+  });
+  window.addEventListener('pagehide', avisar);
 });

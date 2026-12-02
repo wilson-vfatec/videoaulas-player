@@ -343,8 +343,9 @@ class UltimaAulaBanner extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
                 children: [
-                  Text(onde.proxima ? 'Próxima aula' : 'Continuar de onde parou',
-                      style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
+                  // o botao abaixo ja diz "Continuar de onde parou": o rotulo fica so para a proxima aula
+                  if (onde.proxima)
+                    Text('Próxima aula', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
                   Text(item.name, style: Theme.of(context).textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
                   if (sub != null && sub.isNotEmpty) Text(sub, style: TextStyle(color: cs.onSurfaceVariant)),
                   if (!onde.proxima && progress > 0)

@@ -360,6 +360,17 @@ class _VideoaulasBrand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // clicar na marca volta para o Dashboard
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () => context.router.navigate(const DashboardRoute()),
+        child: _marca(cs),
+      ),
+    );
+  }
+
+  Widget _marca(ColorScheme cs) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

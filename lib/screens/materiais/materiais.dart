@@ -1,6 +1,9 @@
 // videoaulas.online: MATERIAIS (PDF, PPT, planilhas, Word, ZIP) guardados nas pastas do NAS.
 // Servidos pelo servico /mat/ da VPS (videoaulas-materiais.py), so para quem esta logado.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:js_interop';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +23,9 @@ class Material_ {
   final String? miniatura;
   final int tamanho;
 
+  /// mostrado numa colecao/grupo diferente da pasta onde esta no NAS ("Reclassificar")
+  final bool reclassificado;
+
   /// onde o usuario parou no leitor (0 = ainda nao leu); so vem no "Continuar lendo"
   final int pagina, paginas;
   Material_.fromJson(Map<String, dynamic> j)
@@ -29,6 +35,7 @@ class Material_ {
         url = j['url'] ?? '',
         miniatura = j['miniatura'],
         tamanho = (j['tamanho'] ?? 0) as int,
+        reclassificado = j['reclassificado'] == true,
         pagina = (j['pagina'] ?? 0) as int,
         paginas = (j['paginas'] ?? 0) as int;
 
@@ -108,6 +115,35 @@ Color _cor(String tipo) => switch (tipo) {
       _ => const Color(0xFFA9AEB2),
     };
 
+/// Capa do PDF que preenche o cartao sem cortar nem distorcer: a pagina inteira no centro e,
+/// atras, a propria capa ampliada e desfocada ocupando as sobras (capa deitada em cartao em pe).
+class CapaPdf extends StatelessWidget {
+  final String url;
+  const CapaPdf(this.url, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final src = Uri.base.resolve(url).toString();
+    return Image.network(src,
+        fit: BoxFit.contain,
+        alignment: Alignment.center,
+        filterQuality: FilterQuality.medium,
+        frameBuilder: (_, child, frame, sincrono) => frame == null && !sincrono
+            ? const SizedBox.shrink()
+            : Stack(fit: StackFit.expand, children: [
+                const ColoredBox(color: Color(0xFF0B0C0E)),
+                ClipRect(
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                    child: Image.network(src, fit: BoxFit.cover, filterQuality: FilterQuality.low),
+                  ),
+                ),
+                const ColoredBox(color: Color(0x66000000)),
+                child,
+              ]),
+        errorBuilder: (_, __, ___) => const SizedBox.shrink());
+  }
+}
+
 /// Cartao de um material: miniatura da 1a pagina (PDF) ou icone do tipo.
 class MaterialCard extends ConsumerStatefulWidget {
   final Material_ m;
@@ -153,15 +189,7 @@ class _MaterialCardState extends ConsumerState<MaterialCard> {
                       Center(child: Icon(_icone(m.tipo), size: 48, color: _cor(m.tipo))),
                       // capa inteira e centralizada dentro do cartao (sem cortar capa deitada);
                       // o fundo escuro cobre o icone e preenche as sobras
-                      if (m.miniatura != null)
-                        Image.network(Uri.base.resolve(m.miniatura!).toString(),
-                            fit: BoxFit.contain,
-                            alignment: Alignment.center,
-                            filterQuality: FilterQuality.medium,
-                            frameBuilder: (_, child, frame, sincrono) => frame == null && !sincrono
-                                ? const SizedBox.shrink()
-                                : ColoredBox(color: const Color(0xFF0B0C0E), child: child),
-                            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      if (m.miniatura != null) CapaPdf(m.miniatura!),
                       Positioned(
                         left: 6,
                         top: 6,
@@ -342,6 +370,110 @@ Future<String?> _pedirTexto(BuildContext context, String titulo, {String inicial
   );
 }
 
+/// Reclassificar: o PDF passa a aparecer em outra colecao/grupo da Biblioteca. O arquivo NAO sai do lugar no NAS.
+Future<void> _reclassificar(BuildContext context, WidgetRef ref, Material_ m, String raizAtual, String grupoAtual) async {
+  final destino = await showDialog<(String, String)>(
+    context: context,
+    builder: (_) => _Reclassificar(m: m, raiz: raizAtual, grupo: grupoAtual),
+  );
+  if (destino == null || !context.mounted) return;
+  final erro = await _postReclass(ref, {'url': m.url, 'raiz': destino.$1, 'grupo': destino.$2});
+  if (context.mounted) _aviso(context, erro ?? 'Reclassificado. O arquivo continua no mesmo lugar no NAS.');
+}
+
+Future<String?> _postReclass(WidgetRef ref, Map<String, dynamic> corpo) async {
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  final r = await http.post(Uri.base.resolve('mat/api/reclassificar'),
+      headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+      body: jsonEncode(corpo));
+  ref.invalidate(avulsosProvider);
+  if (r.statusCode == 200) return null;
+  try {
+    return jsonDecode(utf8.decode(r.bodyBytes))['erro']?.toString();
+  } catch (_) {
+    return 'Erro ${r.statusCode}';
+  }
+}
+
+class _Reclassificar extends ConsumerStatefulWidget {
+  final Material_ m;
+  final String raiz, grupo;
+  const _Reclassificar({required this.m, required this.raiz, required this.grupo});
+  @override
+  ConsumerState<_Reclassificar> createState() => _ReclassificarState();
+}
+
+class _ReclassificarState extends ConsumerState<_Reclassificar> {
+  late String raiz = widget.raiz;
+  late final grupo = TextEditingController(text: widget.grupo);
+
+  @override
+  void dispose() {
+    grupo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final raizes = ref.watch(raizesProvider).value ?? [];
+    final grupos = (ref.watch(avulsosProvider(raiz)).value?.keys.where((k) => k.isNotEmpty).toList() ?? [])..sort();
+    final filtro = grupo.text.toLowerCase();
+    final sugestoes = grupos.where((g) => filtro.isEmpty || g.toLowerCase().contains(filtro)).take(40).toList();
+    return AlertDialog(
+      title: Text('Reclassificar "${widget.m.nome}"'),
+      content: SizedBox(
+        width: 520,
+        height: 420,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: raizes.any((r) => r.pasta == raiz) ? raiz : null,
+              decoration: const InputDecoration(labelText: 'Coleção', border: OutlineInputBorder(), isDense: true),
+              items: raizes.map((r) => DropdownMenuItem(value: r.pasta, child: Text(r.nome))).toList(),
+              onChanged: (v) => setState(() => raiz = v ?? raiz),
+            ),
+            TextField(
+              controller: grupo,
+              decoration: const InputDecoration(
+                labelText: 'Grupo (escolha abaixo ou digite um novo)',
+                hintText: 'ex.: 1ª Fase › Penal',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            Expanded(
+              child: ListView(
+                children: sugestoes
+                    .map((g) => ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.folder_outlined, size: 18),
+                          title: Text(g.replaceAll('/', '  ›  ')),
+                          selected: g == grupo.text,
+                          onTap: () => setState(() => grupo.text = g),
+                        ))
+                    .toList(),
+              ),
+            ),
+            Text('Só muda onde o PDF aparece na Biblioteca. O arquivo não é movido no NAS.',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, (raiz, grupo.text.trim().replaceAll(RegExp(r'\s*›\s*'), '/'))),
+          child: const Text('Reclassificar'),
+        ),
+      ],
+    );
+  }
+}
+
 Future<void> _adicionarAoTema(BuildContext context, WidgetRef ref, Material_ m) async {
   final temas = await ref.read(temasProvider.future);
   if (!context.mounted) return;
@@ -391,12 +523,567 @@ void alternarMenuRecolhido(WidgetRef ref, String k) {
   ref.read(menuRecolhidoProvider(k).notifier).state = v;
 }
 
+/// Colecao da Biblioteca: uma pasta do NAS com o nome que aparece no menu.
+class RaizBib {
+  final String pasta;
+  final String nome;
+  const RaizBib(this.pasta, this.nome);
+}
+
+/// Colecoes da Biblioteca na ordem do menu (o administrador muda pelo "⋯" do grupo Biblioteca).
+final raizesProvider = FutureProvider<List<RaizBib>>((ref) async {
+  final padrao = bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
+  try {
+    final token = ref.read(userProvider)?.credentials.token ?? '';
+    final r = await http.get(Uri.base.resolve('mat/api/raizes'), headers: {'Authorization': 'MediaBrowser Token="$token"'});
+    if (r.statusCode != 200) return padrao;
+    final l = (jsonDecode(utf8.decode(r.bodyBytes))['raizes'] as List?) ?? [];
+    return l.map((e) => RaizBib(e['pasta'].toString(), (e['nome'] ?? e['pasta']).toString())).toList();
+  } catch (_) {
+    return padrao;
+  }
+});
+
+Future<String?> _postRaiz(WidgetRef ref, Map<String, dynamic> corpo) async {
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  final r = await http.post(Uri.base.resolve('mat/api/raizes'),
+      headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+      body: jsonEncode(corpo));
+  ref.invalidate(raizesProvider);
+  if (r.statusCode == 200) return null;
+  try {
+    return jsonDecode(utf8.decode(r.bodyBytes))['erro']?.toString();
+  } catch (_) {
+    return 'Erro ${r.statusCode}';
+  }
+}
+
+void _aviso(BuildContext context, String texto) =>
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(texto)));
+
+/// "⋯" do grupo Biblioteca no menu lateral (so administrador).
+Widget menuColecoes(BuildContext context, WidgetRef ref) => PopupMenuButton<String>(
+      tooltip: 'Coleções da Biblioteca',
+      icon: const Icon(Icons.more_horiz, size: 18),
+      onSelected: (v) {
+        if (v == 'add') adicionarColecao(context, ref);
+        if (v == 'ger') gerenciarColecoes(context, ref);
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+            value: 'add',
+            child: ListTile(dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Adicionar coleção…'))),
+        PopupMenuItem(
+            value: 'ger',
+            child: ListTile(dense: true, leading: Icon(Icons.tune), title: Text('Gerenciar coleções…'))),
+      ],
+    );
+
+/// Escolhe uma pasta do NAS e a coloca na Biblioteca (a pasta nao e criada nem alterada no NAS).
+Future<void> adicionarColecao(BuildContext context, WidgetRef ref) async {
+  final pasta = await showDialog<String>(context: context, builder: (_) => const _EscolherPasta());
+  if (pasta == null || pasta.isEmpty || !context.mounted) return;
+  final nome = await _pedirTexto(context, 'Nome da coleção no menu', inicial: pasta.split('/').last);
+  if (nome == null || nome.isEmpty) return;
+  final erro = await _postRaiz(ref, {'acao': 'adicionar', 'pasta': pasta, 'nome': nome});
+  if (!context.mounted) return;
+  if (erro == null) ref.read(bibliotecaRaizProvider.notifier).state = pasta;
+  _aviso(context, erro ?? 'Coleção "$nome" adicionada. Os PDFs aparecem em alguns minutos.');
+}
+
+class _EscolherPasta extends ConsumerStatefulWidget {
+  const _EscolherPasta();
+  @override
+  ConsumerState<_EscolherPasta> createState() => _EscolherPastaState();
+}
+
+class _EscolherPastaState extends ConsumerState<_EscolherPasta> {
+  String rel = '';
+  List<String>? pastas;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregar('');
+  }
+
+  Future<void> _carregar(String r) async {
+    setState(() {
+      rel = r;
+      pastas = null;
+    });
+    try {
+      final token = ref.read(userProvider)?.credentials.token ?? '';
+      final resp = await http.get(Uri.base.resolve('mat/api/pastas?rel=${Uri.encodeQueryComponent(r)}'),
+          headers: {'Authorization': 'MediaBrowser Token="$token"'});
+      final l = (jsonDecode(utf8.decode(resp.bodyBytes))['pastas'] as List?) ?? [];
+      if (mounted && rel == r) setState(() => pastas = l.map((e) => e.toString()).toList());
+    } catch (_) {
+      if (mounted) setState(() => pastas = []);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final partes = rel.isEmpty ? <String>[] : rel.split('/');
+    return AlertDialog(
+      title: const Text('Adicionar coleção à Biblioteca'),
+      content: SizedBox(
+        width: 520,
+        height: 420,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              TextButton(onPressed: () => _carregar(''), child: const Text('NAS')),
+              for (var i = 0; i < partes.length; i++) ...[
+                const Icon(Icons.chevron_right, size: 16),
+                TextButton(
+                    onPressed: () => _carregar(partes.sublist(0, i + 1).join('/')), child: Text(partes[i])),
+              ],
+            ]),
+            const Divider(height: 8),
+            Expanded(
+              child: pastas == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : pastas!.isEmpty
+                      ? const Center(child: Text('Nenhuma subpasta aqui.'))
+                      : ListView(
+                          children: pastas!
+                              .map((p) => ListTile(
+                                    dense: true,
+                                    leading: const Icon(Icons.folder_outlined),
+                                    title: Text(p),
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () => _carregar(rel.isEmpty ? p : '$rel/$p'),
+                                  ))
+                              .toList(),
+                        ),
+            ),
+            const SizedBox(height: 6),
+            Text('A pasta não é criada nem alterada no NAS: ela só passa a aparecer na Biblioteca.',
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton.icon(
+          onPressed: rel.isEmpty ? null : () => Navigator.pop(context, rel),
+          icon: const Icon(Icons.add, size: 18),
+          label: Text(rel.isEmpty ? 'Escolha uma pasta' : 'Adicionar "${partes.last}"'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Renomear, mudar a ordem e tirar colecoes da Biblioteca (nada e apagado do NAS).
+Future<void> gerenciarColecoes(BuildContext context, WidgetRef ref) =>
+    showDialog(context: context, builder: (_) => const _GerenciarColecoes());
+
+class _GerenciarColecoes extends ConsumerWidget {
+  const _GerenciarColecoes();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final raizes = ref.watch(raizesProvider);
+    Future<void> acao(Map<String, dynamic> corpo) async {
+      final erro = await _postRaiz(ref, corpo);
+      if (erro != null && context.mounted) _aviso(context, erro);
+    }
+
+    return AlertDialog(
+      title: const Text('Coleções da Biblioteca'),
+      content: SizedBox(
+        width: 560,
+        child: raizes.when(
+          loading: () => const SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
+          error: (e, _) => Text('Não foi possível carregar: $e'),
+          data: (l) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (var i = 0; i < l.length; i++)
+                      ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.folder_outlined),
+                        title: Text(l[i].nome),
+                        subtitle: l[i].nome == l[i].pasta ? null : Text('NAS: ${l[i].pasta}'),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          IconButton(
+                              tooltip: 'Subir',
+                              icon: const Icon(Icons.arrow_upward, size: 18),
+                              onPressed: i == 0 ? null : () => acao({'acao': 'subir', 'pasta': l[i].pasta})),
+                          IconButton(
+                              tooltip: 'Descer',
+                              icon: const Icon(Icons.arrow_downward, size: 18),
+                              onPressed:
+                                  i == l.length - 1 ? null : () => acao({'acao': 'descer', 'pasta': l[i].pasta})),
+                          IconButton(
+                              tooltip: 'Renomear no menu',
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              onPressed: () async {
+                                final n = await _pedirTexto(context, 'Nome da coleção no menu', inicial: l[i].nome);
+                                if (n != null && n.isNotEmpty) await acao({'acao': 'renomear', 'pasta': l[i].pasta, 'nome': n});
+                              }),
+                          IconButton(
+                              tooltip: 'Tirar da Biblioteca (não apaga do NAS)',
+                              icon: const Icon(Icons.remove_circle_outline, size: 18),
+                              onPressed: () async {
+                                final ok = await showDialog<bool>(
+                                  context: context,
+                                  builder: (d) => AlertDialog(
+                                    title: Text('Tirar "${l[i].nome}" da Biblioteca?'),
+                                    content: const Text(
+                                        'A coleção some do menu e da Biblioteca. A pasta e os PDFs continuam no NAS; dá para adicionar de novo depois.'),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
+                                      FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Tirar')),
+                                    ],
+                                  ),
+                                );
+                                if (ok == true) await acao({'acao': 'remover', 'pasta': l[i].pasta});
+                              }),
+                        ]),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton.icon(
+          onPressed: () => adicionarColecao(context, ref),
+          icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+          label: const Text('Adicionar coleção…'),
+        ),
+        FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Fechar')),
+      ],
+    );
+  }
+}
+
+// ---- pesquisa na Biblioteca pelo NOME do arquivo, grupo e colecao (indice no servidor; nao le o PDF) ----
+class AchadoPdf {
+  final Material_ m;
+  final String colecao, pasta;
+  AchadoPdf(this.m, this.colecao, this.pasta);
+}
+
+class BuscaPdf {
+  final List<AchadoPdf> resultados;
+  final int total;
+  BuscaPdf(this.resultados, this.total);
+}
+
+final buscaPdfProvider = FutureProvider.autoDispose.family<BuscaPdf, String>((ref, q) async {
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  final r = await http.get(Uri.base.resolve('mat/api/buscar?q=${Uri.encodeQueryComponent(q)}'),
+      headers: {'Authorization': 'MediaBrowser Token="$token"'});
+  if (r.statusCode != 200) throw 'Erro ${r.statusCode}';
+  final j = jsonDecode(utf8.decode(r.bodyBytes));
+  final res = ((j['resultados'] as List?) ?? [])
+      .map((e) => AchadoPdf(Material_.fromJson(e), (e['colecao'] ?? '').toString(), (e['pasta'] ?? '').toString()))
+      .toList();
+  return BuscaPdf(res, (j['total'] as num?)?.toInt() ?? res.length);
+});
+
+/// Secao "Encontrado na Biblioteca": PDFs cujo nome, grupo ou colecao tem o que foi digitado.
+List<Widget> secaoBuscaPdf(BuildContext context, WidgetRef ref, String q) {
+  final cs = Theme.of(context).colorScheme;
+  final busca = ref.watch(buscaPdfProvider(q));
+  final b = busca.value;
+  return [
+    Row(children: [
+      Icon(Icons.manage_search, size: 22, color: cs.primary),
+      const SizedBox(width: 6),
+      Text('Encontrado na Biblioteca', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: cs.primary)),
+      const SizedBox(width: 10),
+      if (b != null && b.total > 0)
+        Text(b.total > b.resultados.length ? '${b.total} PDFs (mostrando ${b.resultados.length})' : '${b.total} PDFs',
+            style: TextStyle(color: cs.onSurfaceVariant)),
+    ]),
+    const SizedBox(height: 12),
+    ...busca.when(
+      loading: () => [const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator())],
+      error: (e, _) => [Text('Não foi possível pesquisar: $e')],
+      data: (b) => b.resultados.isEmpty
+          ? [Text('Nenhum PDF com "$q" no nome, no grupo ou na coleção.', style: TextStyle(color: cs.onSurfaceVariant))]
+          : [
+              Wrap(
+                spacing: 14,
+                runSpacing: 16,
+                children: b.resultados
+                    .map((r) => SizedBox(
+                          width: 170,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            MaterialCard(r.m),
+                            Text([r.colecao, r.pasta].where((e) => e.isNotEmpty).join('  ›  '),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                          ]),
+                        ))
+                    .toList(),
+              ),
+            ],
+    ),
+    const Divider(height: 32),
+  ];
+}
+
+// ---- pesquisa indexada: videoaulas (indice no servidor) + texto dos PDFs ----
+
+/// Texto pesquisado no conteudo dos PDFs da Biblioteca (comum entre a tela e o menu lateral).
+final bibliotecaBuscaProvider = StateProvider<String>((ref) => '');
+
+class VideoAchado {
+  final String id, tipo, nome, biblioteca, curso, aula, pasta;
+  final int duracao;
+  VideoAchado.fromJson(Map<String, dynamic> j)
+      : id = j['id'].toString(),
+        tipo = (j['tipo'] ?? '').toString(),
+        nome = (j['nome'] ?? '').toString(),
+        biblioteca = (j['biblioteca'] ?? '').toString(),
+        curso = (j['curso'] ?? '').toString(),
+        aula = (j['aula'] ?? '').toString(),
+        pasta = (j['pasta'] ?? '').toString(),
+        duracao = (j['duracao'] as num?)?.toInt() ?? 0;
+}
+
+final buscaVideosProvider = FutureProvider.autoDispose.family<List<VideoAchado>, String>((ref, q) async {
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  final r = await http.get(Uri.base.resolve('mat/api/buscar-videos?q=${Uri.encodeQueryComponent(q)}'),
+      headers: {'Authorization': 'MediaBrowser Token="$token"'});
+  if (r.statusCode != 200) throw 'Erro ${r.statusCode}';
+  return ((jsonDecode(utf8.decode(r.bodyBytes))['resultados'] as List?) ?? [])
+      .map((e) => VideoAchado.fromJson(e))
+      .toList();
+});
+
+String _duracaoTxt(int s) {
+  if (s <= 0) return '';
+  final h = s ~/ 3600, m = (s % 3600) ~/ 60;
+  return h > 0 ? '${h}h ${m.toString().padLeft(2, '0')}min' : '$m min';
+}
+
+/// Abre a tela de resultados da pesquisa nas videoaulas.
+/// [abrirItem] recebe o id da aula escolhida (o menu lateral usa o roteador do app para abrir os detalhes).
+void abrirBuscaVideos(BuildContext context, String q, void Function(String id) abrirItem) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => BuscaVideosScreen(inicial: q, abrirItem: abrirItem)));
+}
+
+class BuscaVideosScreen extends ConsumerStatefulWidget {
+  final String inicial;
+  final void Function(String id) abrirItem;
+  const BuscaVideosScreen({required this.inicial, required this.abrirItem, super.key});
+  @override
+  ConsumerState<BuscaVideosScreen> createState() => _BuscaVideosScreenState();
+}
+
+class _BuscaVideosScreenState extends ConsumerState<BuscaVideosScreen> {
+  late final TextEditingController c = TextEditingController(text: widget.inicial);
+  late String q = widget.inicial.trim();
+  Timer? _espera;
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    c.dispose();
+    super.dispose();
+  }
+
+  Widget _cartao(VideoAchado v) {
+    final cs = Theme.of(context).colorScheme;
+    final img = Uri.base.resolve('jf/Items/${v.id}/Images/Primary?fillWidth=480&quality=85').toString();
+    final local = [v.curso, v.aula].where((e) => e.isNotEmpty).join('  ›  ');
+    return SizedBox(
+      width: 280,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () {
+          Navigator.of(context).pop();
+          widget.abrirItem(v.id);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Stack(fit: StackFit.expand, children: [
+                  Container(color: const Color(0xFF1F2326)),
+                  Image.network(img,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) =>
+                          Icon(Icons.play_circle_outline, size: 42, color: cs.onSurfaceVariant)),
+                  if (v.duracao > 0)
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(4)),
+                        child: Text(_duracaoTxt(v.duracao), style: const TextStyle(fontSize: 11, color: Colors.white)),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+            Text(v.nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500)),
+            Text(v.biblioteca + (local.isNotEmpty ? '  ·  $local' : ''),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final videos = q.length >= 2 ? ref.watch(buscaVideosProvider(q)) : const AsyncValue<List<VideoAchado>>.data([]);
+    return Scaffold(
+      backgroundColor: cs.surface,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF141618),
+        titleSpacing: 0,
+        title: SizedBox(
+          height: 40,
+          child: TextField(
+            controller: c,
+            autofocus: widget.inicial.isEmpty,
+            style: const TextStyle(fontSize: 15),
+            decoration: InputDecoration(
+              hintText: 'Pesquisar nas videoaulas e nos PDFs…',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              isDense: true,
+              filled: true,
+              fillColor: cs.surfaceContainerHigh,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+            ),
+            onChanged: (v) {
+              _espera?.cancel();
+              _espera = Timer(const Duration(milliseconds: 400), () {
+                if (mounted) setState(() => q = v.trim());
+              });
+            },
+            onSubmitted: (v) => setState(() => q = v.trim()),
+          ),
+        ),
+        actions: const [SizedBox(width: 16)],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 48),
+        children: [
+          Row(children: [
+            Icon(Icons.ondemand_video, size: 22, color: cs.primary),
+            const SizedBox(width: 6),
+            Text('Videoaulas', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: cs.primary)),
+            const SizedBox(width: 8),
+            if (videos.value != null && q.length >= 2)
+              Text('${videos.value!.length}${videos.value!.length >= 60 ? '+' : ''} encontradas',
+                  style: TextStyle(color: cs.onSurfaceVariant)),
+          ]),
+          const SizedBox(height: 12),
+          ...videos.when(
+            loading: () => [const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator())],
+            error: (e, _) => [Text('Não foi possível pesquisar: $e')],
+            data: (l) => q.length < 2
+                ? [Text('Digite o que procura: nome da aula, curso, módulo ou assunto.', style: TextStyle(color: cs.onSurfaceVariant))]
+                : l.isEmpty
+                    ? [Text('Nenhuma videoaula com "$q".', style: TextStyle(color: cs.onSurfaceVariant))]
+                    : [Wrap(spacing: 16, runSpacing: 20, children: l.map(_cartao).toList())],
+          ),
+          const SizedBox(height: 28),
+          if (q.length >= 3) ...secaoBuscaPdf(context, ref, q),
+        ],
+      ),
+    );
+  }
+}
+
+/// Caixa "Pesquisar nos PDFs…" do grupo Biblioteca no menu lateral: busca indexada no texto dos PDFs.
+class CampoBuscaBiblioteca extends ConsumerStatefulWidget {
+  final VoidCallback abrirBiblioteca;
+  const CampoBuscaBiblioteca({required this.abrirBiblioteca, super.key});
+  @override
+  ConsumerState<CampoBuscaBiblioteca> createState() => _CampoBuscaBibliotecaState();
+}
+
+class _CampoBuscaBibliotecaState extends ConsumerState<CampoBuscaBiblioteca> {
+  final c = TextEditingController();
+  Timer? _espera;
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    c.dispose();
+    super.dispose();
+  }
+
+  void _pesquisar(String v, {bool abrir = false}) {
+    final q = v.trim();
+    ref.read(bibliotecaBuscaProvider.notifier).state = q.length >= 2 ? q : '';
+    if (abrir && q.length >= 2) widget.abrirBiblioteca();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(bibliotecaBuscaProvider, (_, v) {
+      if (v.isEmpty && c.text.isNotEmpty) c.clear();
+    });
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 4, 6),
+      child: TextField(
+        controller: c,
+        style: const TextStyle(fontSize: 13),
+        decoration: InputDecoration(
+          hintText: 'Pesquisar na Biblioteca…',
+          hintStyle: const TextStyle(fontSize: 13),
+          prefixIcon: const Icon(Icons.manage_search, size: 18),
+          isDense: true,
+          filled: true,
+          fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        ),
+        onChanged: (v) {
+          _espera?.cancel();
+          _espera = Timer(const Duration(milliseconds: 600), () => _pesquisar(v, abrir: true));
+        },
+        onSubmitted: (v) => _pesquisar(v, abrir: true),
+      ),
+    );
+  }
+}
+
 class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
-  static const raizes = bibliotecaRaizes;
   static const _favoritos = bibliotecaFavoritos;
   static const _excluidos = '__excluidos__';
-  void _ir(String r) => ref.read(bibliotecaRaizProvider.notifier).state = r;
   String filtro = '';
+  // busca no texto dos PDFs: espera parar de digitar (400 ms) e pelo menos 3 letras
+  Timer? _espera;
+  late final TextEditingController _campo = TextEditingController(text: ref.read(bibliotecaBuscaProvider));
+
+  @override
+  void initState() {
+    super.initState();
+  }
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    _campo.dispose();
+    super.dispose();
+  }
 
   bool _passa(Material_ m, String grupo) =>
       filtro.isEmpty || m.nome.toLowerCase().contains(filtro) || grupo.toLowerCase().contains(filtro);
@@ -406,6 +1093,15 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
     final cs = Theme.of(context).colorScheme;
     final admin = ref.watch(userProvider)?.policy?.isAdministrator == true;
     final raiz = ref.watch(bibliotecaRaizProvider);
+    final buscaTexto = ref.watch(bibliotecaBuscaProvider);
+    // pesquisa feita pela caixa do menu lateral: mostra o texto aqui tambem
+    ref.listen(bibliotecaBuscaProvider, (_, v) {
+      if (v != _campo.text.trim() && (v.isNotEmpty || _campo.text.trim().length >= 2)) {
+        _campo.text = v;
+      }
+    });
+    final raizes = ref.watch(raizesProvider).value ?? bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
+    final nomeRaiz = raizes.firstWhere((r) => r.pasta == raiz, orElse: () => RaizBib(raiz, raiz)).nome;
     final temas = ref.watch(temasProvider).value ?? [];
     final verFavoritos = raiz == _favoritos;
     final meus = ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio;
@@ -416,7 +1112,7 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
             ? ref.watch(ocultosProvider)
             : ref.watch(avulsosProvider(raiz));
 
-    Widget cartao(Material_ m, {Tema? tema}) => Stack(
+    Widget cartao(Material_ m, {Tema? tema, String grupo = ''}) => Stack(
           children: [
             MaterialCard(m),
             if (admin)
@@ -428,6 +1124,11 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
                   tooltip: 'Opções',
                   onSelected: (v) async {
                     if (v == 'add') await _adicionarAoTema(context, ref, m);
+                    if (v == 'rcl' && context.mounted) await _reclassificar(context, ref, m, raiz, grupo);
+                    if (v == 'orig') {
+                      final erro = await _postReclass(ref, {'url': m.url, 'desfazer': true});
+                      if (context.mounted) _aviso(context, erro ?? 'Voltou para a pasta original.');
+                    }
                     if (v == 'rem' && tema != null) await _postTema(ref, {'acao': 'remover', 'id': tema.id, 'url': m.url});
                     if (v == 'exc' && context.mounted) await _ocultar(context, ref, m);
                     if (v == 'res' && context.mounted) await _ocultar(context, ref, m, mostrar: true);
@@ -441,6 +1142,16 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
                         ]
                       : [
                           const PopupMenuItem(value: 'add', child: Text('Adicionar ao tema…')),
+                          if (tema == null && !verFavoritos)
+                            const PopupMenuItem(
+                                value: 'rcl',
+                                child: ListTile(
+                                    dense: true,
+                                    leading: Icon(Icons.drive_file_move_outline),
+                                    title: Text('Reclassificar…'),
+                                    subtitle: Text('Outra coleção ou grupo'))),
+                          if (m.reclassificado && tema == null)
+                            const PopupMenuItem(value: 'orig', child: Text('Voltar para a pasta original')),
                           if (tema != null) const PopupMenuItem(value: 'rem', child: Text('Tirar deste tema')),
                           const PopupMenuDivider(),
                           const PopupMenuItem(
@@ -464,15 +1175,21 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
             Text('Biblioteca de PDFs', style: Theme.of(context).textTheme.headlineSmall),
             const Spacer(),
             SizedBox(
-              width: 260,
+              width: 300,
               child: TextField(
+                controller: _campo,
                 decoration: const InputDecoration(
-                  hintText: 'Filtrar por nome…',
+                  hintText: 'Pesquisar por nome, grupo ou coleção…',
                   prefixIcon: Icon(Icons.search, size: 18),
                   isDense: true,
                   border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
                 ),
-                onChanged: (v) => setState(() => filtro = v.toLowerCase()),
+                onChanged: (v) {
+                  _espera?.cancel();
+                  _espera = Timer(const Duration(milliseconds: 400), () {
+                    if (mounted) ref.read(bibliotecaBuscaProvider.notifier).state = v.trim().length >= 2 ? v.trim() : '';
+                  });
+                },
               ),
             ),
             if (admin) ...[
@@ -492,8 +1209,9 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
         Text('PDFs e materiais que não estão ligados a uma videoaula. Clique para ler aqui mesmo.',
             style: TextStyle(color: cs.onSurfaceVariant)),
         const SizedBox(height: 20),
+        if (buscaTexto.isNotEmpty) ...secaoBuscaPdf(context, ref, buscaTexto),
         // temas
-        if (temas.isNotEmpty) ...[
+        if (buscaTexto.isEmpty && temas.isNotEmpty) ...[
           Text('Temas', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: cs.primary)),
           const SizedBox(height: 12),
           ...temas.map((t) {
@@ -535,23 +1253,14 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
           }),
           const Divider(height: 32),
         ],
-        Text('Pastas', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ChoiceChip(
-              avatar: Icon(verFavoritos ? Icons.favorite : Icons.favorite_border, size: 16, color: cs.primary),
-              showCheckmark: false,
-              label: Text('Favoritos (${meus.favoritos.length})'),
-              selected: verFavoritos,
-              onSelected: (_) => _ir(_favoritos),
-            ),
-            ...raizes.map(
-                (r) => ChoiceChip(label: Text(r), selected: r == raiz, onSelected: (_) => _ir(r))),
-          ],
-        ),
+        if (buscaTexto.isEmpty) ...[
+        // as colecoes ficam no menu lateral (grupo Biblioteca); aqui so o nome da aberta
+        Row(children: [
+          Icon(verFavoritos ? Icons.favorite : Icons.folder, size: 22, color: cs.primary),
+          const SizedBox(width: 8),
+          Text(verFavoritos ? 'Favoritos (${meus.favoritos.length})' : nomeRaiz,
+              style: Theme.of(context).textTheme.titleLarge),
+        ]),
         const SizedBox(height: 20),
         // cada grupo e um item proprio da lista: so os grupos visiveis sao montados
         // (antes os ~1.000 cartoes e todas as capas eram pedidos de uma vez)
@@ -578,16 +1287,17 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
                             Row(children: [
                               Icon(Icons.folder_outlined, size: 20, color: cs.onSurfaceVariant),
                               const SizedBox(width: 6),
-                              Text((e.key.isEmpty ? raiz : e.key).replaceAll('/', '  ›  '),
+                              Text((e.key.isEmpty ? nomeRaiz : e.key).replaceAll('/', '  ›  '),
                                   style: Theme.of(context).textTheme.titleMedium),
                             ]),
-                            Wrap(spacing: 14, runSpacing: 16, children: e.value.map((m) => cartao(m)).toList()),
+                            Wrap(spacing: 14, runSpacing: 16, children: e.value.map((m) => cartao(m, grupo: e.key)).toList()),
                           ],
                         ),
                       ))
                   .toList();
           },
         ),
+        ],
       ],
     );
 
@@ -606,7 +1316,8 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
 }
 
 /// Leitor integrado: o PDF abre numa janela dentro do portal (visualizador do navegador num iframe).
-void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref]) {
+/// [pagina] e [busca]: abre direto na pagina achada pela pesquisa, com o termo marcado.
+void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref, int? pagina, String? busca]) {
   final url = Uri.base.resolve(m.url).toString();
   // registra para o "Continuar lendo" do dashboard
   if (ref != null && m.tipo == 'pdf') meusMateriaisAcao(ref, 'lido', m);
@@ -614,12 +1325,27 @@ void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref]) {
     ul.launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
     return;
   }
+  // sem pagina pedida: abre onde o usuario parou (vale em qualquer aparelho; o PDF.js so lembra no navegador)
+  if (pagina == null && m.pagina > 1) pagina = m.pagina;
+  // o leitor (web/pdf/web/videoaulas.js) avisa a pagina atual: guarda para o "Continuar lendo"
+  void aoMensagem(web.Event e) {
+    final d = (e as web.MessageEvent).data.dartify();
+    if (ref == null || d is! Map || d['tipo'] != 'va-pagina') return;
+    final token = ref.read(userProvider)?.credentials.token ?? '';
+    http.post(Uri.base.resolve('mat/api/meus'),
+        headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+        body: jsonEncode({'acao': 'pagina', 'url': m.url, 'pagina': d['pagina'], 'paginas': d['paginas']}));
+  }
+
+  final ouvinte = aoMensagem.toJS;
+  web.window.addEventListener('message', ouvinte);
   final viewId = 'pdf-${DateTime.now().microsecondsSinceEpoch}';
   ui_web.platformViewRegistry.registerViewFactory(viewId, (int _) {
     // leitor PDF.js (o mesmo do Firefox) hospedado no site em web/pdf/, nas cores do portal;
     // abre com 80% da largura da tela e volta onde parou (historico do proprio PDF.js)
     final f = web.HTMLIFrameElement()
       ..src = '/pdf/web/viewer.html?file=${Uri.encodeComponent(m.url)}'
+          '${pagina != null ? '#page=$pagina${busca != null ? '&search=${Uri.encodeComponent(busca)}' : ''}' : ''}'
       ..allow = 'fullscreen'
       ..style.border = 'none'
       ..style.width = '100%'
@@ -654,7 +1380,10 @@ void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref]) {
         ],
       ),
     ),
-  );
+  ).then((_) {
+    web.window.removeEventListener('message', ouvinte);
+    if (ref != null) Future.delayed(const Duration(milliseconds: 800), () => ref.invalidate(meusMateriaisProvider));
+  });
 }
 
 /// Botao "Materiais (n)" para o topo do modulo/curso: abre os materiais para ler ou baixar.

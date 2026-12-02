@@ -95,6 +95,8 @@ class SideNavigationButtons extends ConsumerWidget {
     final recBiblioteca = ref.watch(menuRecolhidoProvider('biblioteca'));
     final recVideoaulas = ref.watch(menuRecolhidoProvider('videoaulas'));
     final raizBiblioteca = ref.watch(bibliotecaRaizProvider);
+    final colecoes = ref.watch(raizesProvider).value ?? bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
+    final adminBib = ref.watch(userProvider)?.policy?.isAdministrator == true;
     Widget subitemBiblioteca(String raiz, String rotulo, IconData icone, IconData iconeSel) {
       final sel = currentIndex == idxBiblioteca && raizBiblioteca == raiz;
       return Padding(
@@ -108,6 +110,7 @@ class SideNavigationButtons extends ConsumerWidget {
           selectedIcon: Icon(iconeSel, size: 20),
           onPressed: () {
             ref.read(bibliotecaRaizProvider.notifier).state = raiz;
+            ref.read(bibliotecaBuscaProvider.notifier).state = ''; // abrir uma colecao sai da pesquisa
             if (currentIndex != idxBiblioteca) destinations[idxBiblioteca].action?.call();
           },
         ),
@@ -199,29 +202,35 @@ class SideNavigationButtons extends ConsumerWidget {
         if (largeBar) ...[
           // videoaulas.online: lateral expandida mostra todas as bibliotecas com barra de rolagem (como no Plex)
           if (useOverflow && shouldExpand) ...[
-            if (idxBiblioteca >= 0) ...[
-              LabelDivider(
-                label: 'Biblioteca',
-                shouldExpand: shouldExpand,
-                recolhido: recBiblioteca,
-                aoAlternar: () => alternarMenuRecolhido(ref, 'biblioteca'),
-              ),
-              if (!recBiblioteca) ...[
-                subitemBiblioteca(bibliotecaFavoritos, 'Favoritos', Icons.favorite_border, Icons.favorite),
-                ...bibliotecaRaizes.map((r) => subitemBiblioteca(r, r, Icons.folder_outlined, Icons.folder)),
-              ],
-              const SizedBox(height: 6),
-            ],
-            // videoaulas.online: "Videoaulas" fixo + busca; so a lista de colecoes rola
-            if (cabecalhoVideoaulas != null) cabecalhoVideoaulas,
-            if (recVideoaulas && cabecalhoVideoaulas != null)
-              const Spacer()
-            else
+            // videoaulas.online: Biblioteca, Videoaulas, busca e cursos numa area so com rolagem
+            // (em tela baixa a lista de cursos ficava sem altura e o menu nao rolava)
             Expanded(
               child: _ScrollableNavItems(
-                children: navItems,
-                comBusca: true,
-                // videoaulas.online: "Favoritos" (aulas marcadas com o coracao) logo abaixo da busca
+                antes: [
+                  if (idxBiblioteca >= 0) ...[
+                    LabelDivider(
+                      label: 'Biblioteca',
+                      shouldExpand: shouldExpand,
+                      recolhido: recBiblioteca,
+                      aoAlternar: () => alternarMenuRecolhido(ref, 'biblioteca'),
+                      // videoaulas.online: "..." para adicionar, renomear, ordenar e tirar colecoes (so admin)
+                      action: adminBib ? menuColecoes(context, ref) : null,
+                    ),
+                    if (!recBiblioteca) ...[
+                      // pesquisa indexada no texto dos PDFs: abre a Biblioteca com os resultados
+                      CampoBuscaBiblioteca(abrirBiblioteca: () {
+                        if (currentIndex != idxBiblioteca) destinations[idxBiblioteca].action?.call();
+                      }),
+                      subitemBiblioteca(bibliotecaFavoritos, 'Favoritos', Icons.favorite_border, Icons.favorite),
+                      ...colecoes.map((r) => subitemBiblioteca(r.pasta, r.nome, Icons.folder_outlined, Icons.folder)),
+                    ],
+                    const SizedBox(height: 6),
+                  ],
+                  if (cabecalhoVideoaulas != null) cabecalhoVideoaulas,
+                ],
+                children: recVideoaulas && cabecalhoVideoaulas != null ? const [] : navItems,
+                comBusca: !(recVideoaulas && cabecalhoVideoaulas != null),
+                // videoaulas.online: "Favoritos" (aulas marcadas com o coracao) e Playlists logo abaixo da busca
                 abaixoDaBusca: favoritosNaBusca
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -379,7 +388,8 @@ class _ScrollableNavItems extends StatefulWidget {
   final List<Widget> children;
   final bool comBusca;
   final Widget? abaixoDaBusca;
-  const _ScrollableNavItems({required this.children, this.comBusca = false, this.abaixoDaBusca});
+  final List<Widget> antes;
+  const _ScrollableNavItems({required this.children, this.comBusca = false, this.abaixoDaBusca, this.antes = const []});
 
   @override
   State<_ScrollableNavItems> createState() => _ScrollableNavItemsState();
@@ -402,42 +412,43 @@ class _ScrollableNavItemsState extends State<_ScrollableNavItems> {
         : widget.children
             .where((w) => w is ViewNavigationItem && w.view.name.toLowerCase().contains(busca.toLowerCase()))
             .toList();
-    final lista = Scrollbar(
+    // busca, Favoritos e Playlists rolam junto com a lista (tudo numa area so)
+    final campoBusca = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 4, 8),
+      child: TextField(
+        style: const TextStyle(fontSize: 13),
+        decoration: InputDecoration(
+          hintText: 'Pesquisar nas videoaulas…',
+          hintStyle: const TextStyle(fontSize: 13),
+          prefixIcon: const Icon(Icons.search, size: 18),
+          isDense: true,
+          filled: true,
+          fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        ),
+        onChanged: (v) => setState(() => busca = v.trim()),
+        // Enter: pesquisa indexada nas aulas (nome, curso, modulo, pasta) e no texto dos PDFs
+        onSubmitted: (v) {
+          if (v.trim().isEmpty) return;
+          final router = context.router;
+          abrirBuscaVideos(context, v.trim(), (id) => router.push(DetailsRoute(id: id)));
+        },
+      ),
+    );
+    return Scrollbar(
       controller: controller,
       thumbVisibility: true,
       child: ListView(
         controller: controller,
         padding: const EdgeInsets.only(right: 10, bottom: 8),
-        children: itens,
+        children: [
+          ...widget.antes,
+          if (widget.comBusca) campoBusca,
+          if (widget.comBusca && widget.abaixoDaBusca != null) widget.abaixoDaBusca!,
+          ...itens,
+        ],
       ),
-    );
-    if (!widget.comBusca) return lista;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 2, 14, 8),
-          child: TextField(
-            style: const TextStyle(fontSize: 13),
-            decoration: InputDecoration(
-              hintText: 'Buscar nas videoaulas…',
-              hintStyle: const TextStyle(fontSize: 13),
-              prefixIcon: const Icon(Icons.search, size: 18),
-              isDense: true,
-              filled: true,
-              fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
-              contentPadding: const EdgeInsets.symmetric(vertical: 8),
-            ),
-            onChanged: (v) => setState(() => busca = v.trim()),
-            // Enter: busca os videos dentro das colecoes
-            onSubmitted: (v) {
-              if (v.trim().isNotEmpty) context.router.navigate(LibrarySearchRoute(query: v.trim()));
-            },
-          ),
-        ),
-        if (widget.abaixoDaBusca != null) Padding(padding: const EdgeInsets.only(right: 10), child: widget.abaixoDaBusca),
-        Expanded(child: lista),
-      ],
     );
   }
 }
