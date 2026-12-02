@@ -7,6 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart' as ul;
+import 'package:web/web.dart' as web;
+import 'dart:ui_web' as ui_web;
+
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 
 import 'package:fladder/providers/user_provider.dart';
 
@@ -42,9 +46,6 @@ final materiaisDoItemProvider = FutureProvider.autoDispose.family<Map<String, Li
 final gruposMateriaisProvider = FutureProvider.autoDispose.family<Map<String, List<Material_>>, String>(
     (ref, raiz) => _buscar(ref, 'mat/api/grupos?raiz=${Uri.encodeQueryComponent(raiz)}'));
 
-void abrirMaterial(Material_ m) {
-  ul.launchUrl(Uri.base.resolve(m.url), webOnlyWindowName: '_blank');
-}
 
 IconData _icone(String tipo) => switch (tipo) {
       'pdf' => Icons.picture_as_pdf_outlined,
@@ -84,7 +85,7 @@ class _MaterialCardState extends State<MaterialCard> {
       onEnter: (_) => setState(() => hover = true),
       onExit: (_) => setState(() => hover = false),
       child: GestureDetector(
-        onTap: () => abrirMaterial(m),
+        onTap: () => abrirMaterial(m, context),
         child: SizedBox(
           width: widget.largura,
           child: Column(
@@ -174,11 +175,92 @@ class MateriaisDoItem extends ConsumerWidget {
   }
 }
 
-/// Tela "Materiais": todos os grupos (pastas) de documentos de uma raiz do NAS.
+/// Tela "Biblioteca de PDFs": temas (grupos criados pelo usuario) + pastas do NAS sem videoaulas.
 class MateriaisScreen extends ConsumerStatefulWidget {
-  const MateriaisScreen({super.key});
+  final bool embutida;
+  const MateriaisScreen({this.embutida = false, super.key});
   @override
   ConsumerState<MateriaisScreen> createState() => _MateriaisScreenState();
+}
+
+final temasProvider = FutureProvider.autoDispose<List<Tema>>((ref) async {
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  final r = await http.get(Uri.base.resolve('mat/api/temas'), headers: {'Authorization': 'MediaBrowser Token="$token"'});
+  if (r.statusCode != 200) return [];
+  return ((jsonDecode(utf8.decode(r.bodyBytes))['temas'] as List?) ?? []).map((e) => Tema.fromJson(e)).toList();
+});
+
+final avulsosProvider = FutureProvider.autoDispose.family<Map<String, List<Material_>>, String>(
+    (ref, raiz) => _buscar(ref, 'mat/api/avulsos?raiz=${Uri.encodeQueryComponent(raiz)}'));
+
+class Tema {
+  final String id, nome;
+  final List<Material_> arquivos;
+  Tema.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        nome = j['nome'],
+        arquivos = ((j['arquivos'] as List?) ?? []).map((e) => Material_.fromJson(e)).toList();
+}
+
+Future<String?> _postTema(WidgetRef ref, Map<String, dynamic> corpo) async {
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  final r = await http.post(Uri.base.resolve('mat/api/temas'),
+      headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+      body: jsonEncode(corpo));
+  ref.invalidate(temasProvider);
+  if (r.statusCode == 200) return null;
+  try {
+    return jsonDecode(utf8.decode(r.bodyBytes))['erro']?.toString();
+  } catch (_) {
+    return 'Erro ${r.statusCode}';
+  }
+}
+
+Future<String?> _pedirTexto(BuildContext context, String titulo, {String inicial = ''}) {
+  final c = TextEditingController(text: inicial);
+  return showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text(titulo),
+      content: TextField(controller: c, autofocus: true, onSubmitted: (v) => Navigator.pop(d, v.trim())),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Salvar')),
+      ],
+    ),
+  );
+}
+
+Future<void> _adicionarAoTema(BuildContext context, WidgetRef ref, Material_ m) async {
+  final temas = await ref.read(temasProvider.future);
+  if (!context.mounted) return;
+  final escolha = await showDialog<String>(
+    context: context,
+    builder: (d) => SimpleDialog(
+      title: Text('Adicionar "${m.nome}" ao tema'),
+      children: [
+        ...temas.map((t) => SimpleDialogOption(onPressed: () => Navigator.pop(d, t.id), child: Text(t.nome))),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(d, '__novo__'),
+          child: const Row(children: [Icon(Icons.add, size: 18), SizedBox(width: 8), Text('Novo tema…')]),
+        ),
+      ],
+    ),
+  );
+  if (escolha == null || !context.mounted) return;
+  var id = escolha;
+  if (escolha == '__novo__') {
+    final nome = await _pedirTexto(context, 'Nome do novo tema');
+    if (nome == null || nome.isEmpty) return;
+    await _postTema(ref, {'acao': 'criar', 'nome': nome});
+    final novos = await ref.read(temasProvider.future);
+    id = novos.lastWhere((t) => t.nome == nome).id;
+  }
+  final erro = await _postTema(ref, {'acao': 'adicionar', 'id': id, 'url': m.url});
+  if (context.mounted) {
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(erro ?? 'Adicionado ao tema.')));
+  }
 }
 
 class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
@@ -186,64 +268,220 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
   String raiz = 'OAB';
   String filtro = '';
 
+  bool _passa(Material_ m, String grupo) =>
+      filtro.isEmpty || m.nome.toLowerCase().contains(filtro) || grupo.toLowerCase().contains(filtro);
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final dados = ref.watch(gruposMateriaisProvider(raiz));
+    final admin = ref.watch(userProvider)?.policy?.isAdministrator == true;
+    final temas = ref.watch(temasProvider).value ?? [];
+    final dados = ref.watch(avulsosProvider(raiz));
+
+    Widget cartao(Material_ m, {Tema? tema}) => Stack(
+          children: [
+            MaterialCard(m),
+            if (admin)
+              Positioned(
+                right: 0,
+                top: 0,
+                child: PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, size: 18, color: Colors.white),
+                  tooltip: 'Opções',
+                  onSelected: (v) async {
+                    if (v == 'add') await _adicionarAoTema(context, ref, m);
+                    if (v == 'rem' && tema != null) await _postTema(ref, {'acao': 'remover', 'id': tema.id, 'url': m.url});
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'add', child: Text('Adicionar ao tema…')),
+                    if (tema != null) const PopupMenuItem(value: 'rem', child: Text('Tirar deste tema')),
+                  ],
+                ),
+              ),
+          ],
+        );
+
+    final corpo = ListView(
+      padding: EdgeInsets.fromLTRB(widget.embutida ? 24 : 24, 16, 24, 48),
+      children: [
+        Row(
+          children: [
+            Text('Biblioteca de PDFs', style: Theme.of(context).textTheme.headlineSmall),
+            const Spacer(),
+            SizedBox(
+              width: 260,
+              child: TextField(
+                decoration: const InputDecoration(
+                  hintText: 'Filtrar por nome…',
+                  prefixIcon: Icon(Icons.search, size: 18),
+                  isDense: true,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+                ),
+                onChanged: (v) => setState(() => filtro = v.toLowerCase()),
+              ),
+            ),
+            if (admin) ...[
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: () async {
+                  final nome = await _pedirTexto(context, 'Nome do novo tema');
+                  if (nome != null && nome.isNotEmpty) await _postTema(ref, {'acao': 'criar', 'nome': nome});
+                },
+                icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                label: const Text('Novo tema'),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text('PDFs e materiais que não estão ligados a uma videoaula. Clique para ler aqui mesmo.',
+            style: TextStyle(color: cs.onSurfaceVariant)),
+        const SizedBox(height: 20),
+        // temas
+        if (temas.isNotEmpty) ...[
+          Text('Temas', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: cs.primary)),
+          const SizedBox(height: 12),
+          ...temas.map((t) {
+            final itens = t.arquivos.where((m) => _passa(m, t.nome)).toList();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 10,
+                children: [
+                  Row(children: [
+                    Icon(Icons.bookmark_outline, size: 20, color: cs.primary),
+                    const SizedBox(width: 6),
+                    Text('${t.nome} (${t.arquivos.length})', style: Theme.of(context).textTheme.titleMedium),
+                    if (admin)
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_horiz, size: 18),
+                        onSelected: (v) async {
+                          if (v == 'ren') {
+                            final n = await _pedirTexto(context, 'Renomear tema', inicial: t.nome);
+                            if (n != null && n.isNotEmpty) await _postTema(ref, {'acao': 'renomear', 'id': t.id, 'nome': n});
+                          }
+                          if (v == 'exc') await _postTema(ref, {'acao': 'excluir', 'id': t.id});
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'ren', child: Text('Renomear')),
+                          PopupMenuItem(value: 'exc', child: Text('Excluir tema (os PDFs continuam no NAS)')),
+                        ],
+                      ),
+                  ]),
+                  if (itens.isEmpty)
+                    Text('Tema vazio — use ⋮ › "Adicionar ao tema…" em qualquer PDF abaixo.',
+                        style: TextStyle(color: cs.onSurfaceVariant))
+                  else
+                    Wrap(spacing: 14, runSpacing: 16, children: itens.map((m) => cartao(m, tema: t)).toList()),
+                ],
+              ),
+            );
+          }),
+          const Divider(height: 32),
+        ],
+        Text('Pastas', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: raizes
+              .map((r) => ChoiceChip(label: Text(r), selected: r == raiz, onSelected: (_) => setState(() => raiz = r)))
+              .toList(),
+        ),
+        const SizedBox(height: 20),
+        dados.when(
+          loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+          error: (e, _) => Text('Não foi possível carregar: $e'),
+          data: (g) {
+            final grupos = g.map((k, v) => MapEntry(k, v.where((m) => _passa(m, k)).toList()))
+              ..removeWhere((k, v) => v.isEmpty);
+            if (grupos.isEmpty) return const Text('Nenhum material avulso nesta pasta.');
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: grupos.entries
+                  .map((e) => Padding(
+                        padding: const EdgeInsets.only(bottom: 22),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 10,
+                          children: [
+                            Row(children: [
+                              Icon(Icons.folder_outlined, size: 20, color: cs.onSurfaceVariant),
+                              const SizedBox(width: 6),
+                              Text((e.key.isEmpty ? raiz : e.key).replaceAll('/', '  ›  '),
+                                  style: Theme.of(context).textTheme.titleMedium),
+                            ]),
+                            Wrap(spacing: 14, runSpacing: 16, children: e.value.map((m) => cartao(m)).toList()),
+                          ],
+                        ),
+                      ))
+                  .toList(),
+            );
+          },
+        ),
+      ],
+    );
+
+    if (widget.embutida) {
+      return Padding(
+        padding: EdgeInsetsDirectional.only(start: AdaptiveLayout.of(context).sideBarWidth),
+        child: Material(color: cs.surface, child: corpo),
+      );
+    }
     return Scaffold(
       backgroundColor: cs.surface,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF141618),
-        title: const Text('Materiais'),
-        actions: [
-          SizedBox(
-            width: 260,
-            child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Filtrar por nome…',
-                prefixIcon: Icon(Icons.search, size: 18),
-                isDense: true,
-                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
-              ),
-              onChanged: (v) => setState(() => filtro = v.toLowerCase()),
-            ),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 48),
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: raizes
-                .map((r) => ChoiceChip(
-                      label: Text(r),
-                      selected: r == raiz,
-                      onSelected: (_) => setState(() => raiz = r),
-                    ))
-                .toList(),
-          ),
-          const SizedBox(height: 20),
-          dados.when(
-            loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-            error: (e, _) => Text('Não foi possível carregar: $e'),
-            data: (g) {
-              final grupos = g.map((k, v) => MapEntry(
-                  k, v.where((m) => filtro.isEmpty || m.nome.toLowerCase().contains(filtro) || k.toLowerCase().contains(filtro)).toList()))
-                ..removeWhere((k, v) => v.isEmpty);
-              if (grupos.isEmpty) return const Text('Nenhum material encontrado nesta pasta.');
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: grupos.entries.map((e) => _grupo(context, e.key.isEmpty ? raiz : e.key, e.value)).toList(),
-              );
-            },
-          ),
-        ],
-      ),
+      appBar: AppBar(backgroundColor: const Color(0xFF141618), title: const Text('Materiais')),
+      body: corpo,
     );
   }
+}
+
+/// Leitor integrado: o PDF abre numa janela dentro do portal (visualizador do navegador num iframe).
+void abrirMaterial(Material_ m, [BuildContext? context]) {
+  final url = Uri.base.resolve(m.url).toString();
+  if (context == null || m.tipo != 'pdf') {
+    ul.launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
+    return;
+  }
+  final viewId = 'pdf-${DateTime.now().microsecondsSinceEpoch}';
+  ui_web.platformViewRegistry.registerViewFactory(viewId, (int _) {
+    final f = web.HTMLIFrameElement()
+      ..src = url
+      ..style.border = 'none'
+      ..style.width = '100%'
+      ..style.height = '100%';
+    return f;
+  });
+  showDialog(
+    context: context,
+    builder: (c) => Dialog.fullscreen(
+      backgroundColor: const Color(0xFF141618),
+      child: Column(
+        children: [
+          Material(
+            color: const Color(0xFF141618),
+            child: Row(
+              children: [
+                const SizedBox(width: 8),
+                IconButton(icon: const Icon(Icons.close), tooltip: 'Fechar', onPressed: () => Navigator.pop(c)),
+                const Icon(Icons.picture_as_pdf_outlined, color: Color(0xFFE5534B)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(m.nome, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16))),
+                TextButton.icon(
+                  onPressed: () => ul.launchUrl(Uri.parse(url), webOnlyWindowName: '_blank'),
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: const Text('Abrir em nova aba / baixar'),
+                ),
+                const SizedBox(width: 12),
+              ],
+            ),
+          ),
+          Expanded(child: HtmlElementView(viewType: viewId)),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Botao "Materiais (n)" para o topo do modulo/curso: abre os materiais para ler ou baixar.

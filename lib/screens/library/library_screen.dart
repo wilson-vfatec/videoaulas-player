@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:fladder/screens/materiais/materiais.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,6 +49,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
 
   @override
   Widget build(BuildContext context) {
+    // videoaulas.online: "Biblioteca" = biblioteca de PDFs (materiais nao ligados a videoaulas)
+    if (true) return const MateriaisScreen(embutida: true);
     ref.listen(libraryScreenProvider, (previous, next) {
       if ((previous?.viewType.length ?? 0) < next.viewType.length) {
         refreshKey?.currentState?.show();
