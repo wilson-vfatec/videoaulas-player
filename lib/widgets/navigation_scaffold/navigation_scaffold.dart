@@ -117,7 +117,10 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
     Widget buildMainScaffold(BuildContext scaffoldContext) {
       final scaffold = Scaffold(
         key: _key,
-        appBar: fullScreenChildRoute ||
+        // videoaulas.online: sem a AppBar transparente do Fladder - ela ficava por cima da nossa barra
+        // superior e "engolia" os cliques (busca, menu, voltar, configuracoes)
+        appBar: true ||
+                fullScreenChildRoute ||
                 (showAudioFullScreen && AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single)
             ? null
             : FladderAppBar(

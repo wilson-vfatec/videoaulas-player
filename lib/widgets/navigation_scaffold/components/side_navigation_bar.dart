@@ -6,6 +6,8 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/providers/auth_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
@@ -255,19 +257,63 @@ class _PlexTopBar extends StatelessWidget {
             icon: Icon(Icons.settings_outlined, color: cs.onSurface, size: 24),
           ),
           const SizedBox(width: 4),
-          Tooltip(
-            message: 'Usuário',
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => context.router.push(const SettingsRoute()),
-              child: const Padding(
-                padding: EdgeInsets.all(6),
-                child: ExcludeFocusTraversal(child: SizedBox.square(dimension: 34, child: SettingsUserIcon())),
-              ),
-            ),
-          ),
+          // videoaulas.online: menu do usuario (Configuracoes / Sair)
+          const _MenuUsuario(),
           const SizedBox(width: 8),
         ],
+      ),
+    );
+  }
+}
+
+class _MenuUsuario extends ConsumerWidget {
+  const _MenuUsuario();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(userProvider);
+    return PopupMenuButton<String>(
+      tooltip: user?.name ?? 'Usuário',
+      offset: const Offset(0, 48),
+      onSelected: (v) async {
+        switch (v) {
+          case 'config':
+            context.router.push(const SettingsRoute());
+          case 'sair':
+            final ok = await showDialog<bool>(
+              context: context,
+              builder: (c) => AlertDialog(
+                title: const Text('Sair do videoaulas.online?'),
+                content: Text('Você vai precisar entrar de novo com o usuário ${user?.name ?? ''}.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+                  FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sair')),
+                ],
+              ),
+            );
+            if (ok == true) {
+              await ref.read(authProvider.notifier).logOutUser();
+              if (context.mounted) context.router.replaceAll([LoginRoute()]);
+            }
+        }
+      },
+      itemBuilder: (c) => [
+        PopupMenuItem(
+          enabled: false,
+          child: Text(user?.name ?? '', style: const TextStyle(fontWeight: FontWeight.w600)),
+        ),
+        const PopupMenuItem(
+          value: 'config',
+          child: ListTile(leading: Icon(Icons.settings_outlined), title: Text('Configurações'), dense: true),
+        ),
+        const PopupMenuItem(
+          value: 'sair',
+          child: ListTile(leading: Icon(Icons.logout_rounded), title: Text('Sair'), dense: true),
+        ),
+      ],
+      child: const Padding(
+        padding: EdgeInsets.all(6),
+        child: ExcludeFocusTraversal(child: SizedBox.square(dimension: 34, child: SettingsUserIcon())),
       ),
     );
   }
