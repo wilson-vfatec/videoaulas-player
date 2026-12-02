@@ -131,10 +131,10 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
 
   TextStyle _numStyle(Paint p) => TextStyle(
         fontFamily: 'Montserrat',
-        fontSize: 205,
-        height: 0.8,
+        fontSize: 186, // altura do algarismo (Montserrat Black ~0,75 em) = altura da miniatura
+        height: 1.0,
         fontWeight: FontWeight.w900,
-        letterSpacing: -16,
+        letterSpacing: widget.position >= 10 ? -10 : 0,
         foreground: p,
       );
 
@@ -149,7 +149,11 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
       textDirection: TextDirection.ltr,
     )..layout();
     final numW = tp.width;
-    final sobreposicao = numW * 0.18; // a miniatura cobre a pontinha direita do numero
+    final sobreposicao = numW * 0.10; // a miniatura cobre so a pontinha direita do numero
+    // alinha a BASE do algarismo com a base da miniatura
+    final baseline = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    const baseY = 166.0; // base da miniatura dentro do item (altura 170, margem 4)
+    final numTop = baseY - baseline;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => hover = true),
@@ -167,7 +171,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
               // contorno cinza fino em degrade (mais claro embaixo)
               Positioned(
                 left: 0,
-                bottom: 2,
+                top: numTop,
                 child: Stack(
                   children: [
                     Text('${widget.position}', style: _numStyle(Paint()..color = cs.surface)),
