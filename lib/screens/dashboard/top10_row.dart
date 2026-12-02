@@ -153,7 +153,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
     // alinha a BASE do algarismo com a base da miniatura
     final baseline = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
     const baseY = 166.0; // base da miniatura dentro do item (altura 170, margem 4)
-    final numTop = baseY - baseline;
+    final numTop = baseY - baseline - 18; // ajuste fino medido na tela (overshoot do glifo)
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => hover = true),
