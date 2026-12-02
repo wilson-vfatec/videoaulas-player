@@ -9,6 +9,7 @@ import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
@@ -284,7 +285,9 @@ class _Top10Card extends ConsumerWidget {
     return CartaoNumerado(
       position: position,
       titulo: item.name,
-      onTap: () => item.navigateTo(context, ref: ref),
+      // videoaulas.online: no "Continuar assistindo" o clique ja retoma a aula de onde parou;
+      // na fila abre os detalhes
+      onTap: noContinuar ? () => item.play(context, ref) : () => item.navigateTo(context, ref: ref),
       imagem: _capaVideo(item),
       progresso: item.userData.progress > 0 ? (item.userData.progress / 100).clamp(0.0, 1.0).toDouble() : null,
       tooltipFechar: naFila ? 'Tirar da fila de exibição' : 'Tirar de Continuar assistindo',

@@ -32,6 +32,7 @@ import 'package:fladder/screens/playlists/add_to_playlists.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/util/debouncer.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
 import 'package:fladder/util/list_padding.dart';
@@ -156,6 +157,11 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
         ? ref.watch(viewsProvider).views.where((v) => v.id == widget.parentId!.first).firstOrNull
         : null;
     final showPlexRows = libraryRoot != null && plexRecommended;
+    // videoaulas.online: playlist aberta no mesmo padrao das colecoes (titulo + voltar + Reproduzir tudo),
+    // sem a barra de pesquisa/filtros do Fladder; remover da playlist continua no menu de cada cartao
+    final playlistAberta = librarySearchResults.folderOverwrite.included.firstOrNull is PlaylistModel
+        ? librarySearchResults.folderOverwrite.included.firstOrNull as PlaylistModel
+        : null;
 
     ref.listen(
       providerKey,
@@ -611,7 +617,9 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
                         if (libraryRoot != null) const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                        if (libraryRoot == null)
+                        if (playlistAberta != null)
+                          SliverToBoxAdapter(child: _CabecalhoPlaylist(playlist: playlistAberta)),
+                        if (libraryRoot == null && playlistAberta == null)
                         PinnedHeaderSliver(
                           child: HideOnScroll(
                             controller: scrollController,
@@ -905,6 +913,41 @@ class LibraryAppBar extends ConsumerWidget {
                 children: quickActions.map((e) => e.toButton()).toList(),
               ),
             )
+        ],
+      ),
+    );
+  }
+}
+
+/// videoaulas.online: cabecalho da playlist aberta, no estilo do cabecalho das colecoes.
+class _CabecalhoPlaylist extends ConsumerWidget {
+  final PlaylistModel playlist;
+  const _CabecalhoPlaylist({required this.playlist});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: AdaptiveLayout.of(context).sideBarWidth + 12, end: 24, top: 16, bottom: 12),
+      child: Row(
+        spacing: 8,
+        children: [
+          IconButton(
+            tooltip: 'Voltar',
+            onPressed: () => context.router.maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          Expanded(
+            child: Text(playlist.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: cs.onSurface)),
+          ),
+          FilledButton.icon(
+            onPressed: () => playlist.play(context, ref),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('Reproduzir tudo'),
+          ),
         ],
       ),
     );

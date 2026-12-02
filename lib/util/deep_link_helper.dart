@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
@@ -8,10 +9,20 @@ import 'package:fladder/routes/auto_router.gr.dart';
 
 const String deepLinkScheme = 'fladder';
 
+const _telasDaWeb = {'dashboard', 'library', 'libraries', 'favourites'};
+
 FutureOr<DeepLink> deepLinkBuilder(Uri? payload) {
   final route = payloadToRoute(payload);
   if (route != null) {
     return DeepLink.path(pageRouteInfoToPath(route));
+  }
+  // videoaulas.online: na web, recarregar a pagina (F5 ou a atualizacao automatica do versao.js) volta para a
+  // mesma tela - colecao, biblioteca, favoritos - em vez de cair sempre no Dashboard
+  if (payload != null && payload.scheme != deepLinkScheme) {
+    final primeiro = payload.pathSegments.where((s) => s.isNotEmpty).firstOrNull;
+    if (primeiro != null && _telasDaWeb.contains(primeiro)) {
+      return DeepLink.path(payload.hasQuery ? '${payload.path}?${payload.query}' : payload.path);
+    }
   }
   return DeepLink.defaultPath;
 }

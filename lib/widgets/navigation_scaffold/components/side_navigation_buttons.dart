@@ -95,10 +95,11 @@ class SideNavigationButtons extends ConsumerWidget {
     final recBiblioteca = ref.watch(menuRecolhidoProvider('biblioteca'));
     final recVideoaulas = ref.watch(menuRecolhidoProvider('videoaulas'));
     final raizBiblioteca = ref.watch(bibliotecaRaizProvider);
+    final buscandoBiblioteca = ref.watch(bibliotecaBuscaProvider).isNotEmpty; // na pesquisa nenhuma coleção fica marcada
     final colecoes = ref.watch(raizesProvider).value ?? bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
     final adminBib = ref.watch(userProvider)?.policy?.isAdministrator == true;
     Widget subitemBiblioteca(String raiz, String rotulo, IconData icone, IconData iconeSel) {
-      final sel = currentIndex == idxBiblioteca && raizBiblioteca == raiz;
+      final sel = currentIndex == idxBiblioteca && raizBiblioteca == raiz && !buscandoBiblioteca;
       return Padding(
         padding: const EdgeInsets.only(left: 14),
         child: NavigationButton(

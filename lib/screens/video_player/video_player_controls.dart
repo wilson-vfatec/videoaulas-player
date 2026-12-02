@@ -63,13 +63,16 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   late RestartableTimer timer = RestartableTimer(
     const Duration(seconds: 5),
-    () => mounted ? toggleOverlay(value: false) : null,
+    // videoaulas.online: com o mouse parado sobre as barras (ex.: em cima do ✕) os controles nao somem;
+    // antes sumiam em 5 s e o clique no ✕ caia no video (so pausava)
+    () => !mounted ? null : (_mouseNosControles ? timer.reset() : toggleOverlay(value: false)),
   );
 
   double? previousVolume;
 
   final fadeDuration = const Duration(milliseconds: 350);
   bool showOverlay = true;
+  bool _mouseNosControles = false;
   bool wasPlaying = false;
   SystemUiMode? _currentSystemUiMode;
 
@@ -201,9 +204,17 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                   onTap: initInputDevice == InputDevice.pointer ? null : () => toggleOverlay(),
                                   child: Column(
                                     children: [
-                                      topButtons(context),
+                                      MouseRegion(
+                                        onEnter: (_) => _mouseNosControles = true,
+                                        onExit: (_) => _mouseNosControles = false,
+                                        child: topButtons(context),
+                                      ),
                                       const Spacer(),
-                                      bottomButtons(context),
+                                      MouseRegion(
+                                        onEnter: (_) => _mouseNosControles = true,
+                                        onExit: (_) => _mouseNosControles = false,
+                                        child: bottomButtons(context),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -358,10 +369,32 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                 constraints: BoxConstraints(
                                   maxHeight: maxHeight,
                                 ),
-                                child: ItemLogo(
-                                  item: currentItem,
-                                  imageAlignment: Alignment.topLeft,
-                                  textStyle: Theme.of(context).textTheme.headlineLarge,
+                                // videoaulas.online: titulo em texto (as aulas nao tem logotipo; o ItemLogo
+                                // espremia o nome em 1/4 da tela e cortava): curso numa linha, aula embaixo
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      currentItem.parentBaseModel.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(fontWeight: FontWeight.w700, color: Colors.white),
+                                    ),
+                                    if (currentItem.parentBaseModel.id != currentItem.id)
+                                      Text(
+                                        currentItem.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.copyWith(color: Colors.white70),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -888,10 +921,16 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   void resetTimer() => timer.reset();
 
   Future<void> closePlayer() async {
+    // videoaulas.online: pega o Navigator ANTES de parar - o stop() reconstroi a tela do player e descarta
+    // estes controles; usar o context depois dava erro e a tela preta do player ficava aberta (precisava de 2 cliques)
+    // Tambem: com o balao "Fechar aula" aberto, parar antes de sair quebrava o quadro e o ✕ nao fechava;
+    // por isso fecha os balões, sai da tela e só então para o vídeo.
+    final nav = Navigator.of(context);
+    final player = ref.read(videoPlayerProvider);
+    Tooltip.dismissAllToolTips();
     clearOverlaySettings();
-    ref.read(videoPlayerProvider).stop();
-    await WidgetsBinding.instance.endOfFrame;
-    if (context.mounted) Navigator.of(context).pop();
+    if (nav.canPop()) nav.pop();
+    await player.stop();
   }
 
   Future<void> clearOverlaySettings() async {
