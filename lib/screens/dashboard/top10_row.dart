@@ -193,7 +193,14 @@ class ContinuarLendoRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final itens = (ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio).lidos;
+    final doServidor = (ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio).lidos;
+    // leituras feitas agora neste aparelho vem na frente, ja com a pagina nova (sem esperar o servidor)
+    final local = ref.watch(paginasLidasProvider);
+    final ordem = local.keys.toList().reversed.toList();
+    final itens = [
+      for (final r in ordem) ...doServidor.where((m) => m.rel == r),
+      ...doServidor.where((m) => !local.containsKey(m.rel)),
+    ];
     if (itens.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -223,6 +230,11 @@ class ContinuarLendoRow extends ConsumerWidget {
               ),
             ),
             onTap: () => abrirMaterial(m, context, ref),
+            // barra de andamento da leitura, igual a do video: pagina atual / total de paginas
+            progresso: () {
+              final pg = local[m.rel] ?? m.pagina;
+              return m.paginas > 0 && pg > 0 ? (pg / m.paginas).clamp(0.0, 1.0).toDouble() : null;
+            }(),
             tooltipFechar: 'Tirar de Continuar lendo',
             onFechar: () async {
               await meusMateriaisAcao(ref, 'tirar_lido', m);
@@ -233,7 +245,11 @@ class ContinuarLendoRow extends ConsumerWidget {
               children: [
                 Center(child: Icon(Icons.picture_as_pdf_outlined, size: 48, color: const Color(0xFFE5534B))),
                 // capa da pagina onde o usuario parou (a 1a pagina se ainda nao virou nenhuma)
-                if (m.miniatura != null) CapaPdf(m.pagina > 1 ? '${m.miniatura!}&p=${m.pagina}' : m.miniatura!),
+                if (m.miniatura != null)
+                  Builder(builder: (_) {
+                    final pg = local[m.rel] ?? m.pagina;
+                    return CapaPdf(pg > 1 ? '${m.miniatura!}&p=$pg' : m.miniatura!);
+                  }),
                 Positioned(
                   left: 6,
                   top: 6,
@@ -266,7 +282,7 @@ class _Top10Card extends ConsumerWidget {
       position: position,
       titulo: item.name,
       onTap: () => item.navigateTo(context, ref: ref),
-      imagem: FladderImage(image: item.images?.primary ?? item.images?.thumb, fit: BoxFit.cover),
+      imagem: _capaVideo(item),
       progresso: item.userData.progress > 0 ? (item.userData.progress / 100).clamp(0.0, 1.0).toDouble() : null,
       tooltipFechar: naFila ? 'Tirar da fila de exibição' : 'Tirar de Continuar assistindo',
       onFechar: naFila
@@ -476,4 +492,29 @@ class _CartaoNumeradoState extends State<CartaoNumerado> {
       ),
     );
   }
+}
+
+/// Capa do cartao de aula. Se a aula ja foi comecada, mostra o quadro do ponto onde parou
+/// (gerado pelo servico /mat/quadro, como a pagina do PDF no "Continuar lendo"); enquanto ele
+/// nao chega - ou se falhar - fica a capa normal do Jellyfin.
+Widget _capaVideo(ItemBaseModel item) {
+  final capa = FladderImage(image: item.images?.primary ?? item.images?.thumb, fit: BoxFit.cover);
+  final seg = item.userData.playBackPosition.inSeconds ~/ 10 * 10;
+  final tipoOk = item.type == FladderItemType.episode || item.type == FladderItemType.movie || item.type == FladderItemType.video;
+  if (!tipoOk || seg < 10 || item.userData.played) return capa;
+  return Stack(fit: StackFit.expand, children: [
+    capa,
+    Image.network(
+      Uri.base.resolve('mat/quadro/${item.id}/$seg.jpg').toString(),
+      key: ValueKey('${item.id}-$seg'),
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      frameBuilder: (_, child, frame, sync) => AnimatedOpacity(
+        opacity: frame == null ? 0 : 1,
+        duration: const Duration(milliseconds: 250),
+        child: child,
+      ),
+      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    ),
+  ]);
 }

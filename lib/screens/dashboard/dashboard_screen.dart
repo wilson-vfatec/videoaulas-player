@@ -127,6 +127,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       return const MusicDashboardScreen();
     }
 
+    // videoaulas.online: ao fechar o player, o "Continuar assistindo" atualiza na hora (como o "Continuar lendo"):
+    // logo depois de o Jellyfin gravar onde parou, e de novo um pouco depois para garantir
+    ref.listen(mediaPlaybackProvider.select((s) => s.state), (antes, agora) {
+      if (antes == VideoPlayerState.fullScreen && agora != VideoPlayerState.fullScreen) {
+        for (final ms in const [700, 2500]) {
+          Future.delayed(Duration(milliseconds: ms), () {
+            if (mounted) ref.read(dashboardProvider.notifier).refreshNextUpAndResume();
+          });
+        }
+      }
+    });
+
     ref.listen(libraryFiltersByKeyProvider(FilterSortKey.dashboard), (previous, next) {
       if (_refreshing || const ListEquality<LibraryFiltersModel>().equals(previous, next)) return;
       ref.read(dashboardProvider.notifier).fetchDashboardFilters();

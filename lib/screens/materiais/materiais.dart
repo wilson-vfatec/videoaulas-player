@@ -79,6 +79,16 @@ final meusMateriaisProvider = FutureProvider<MeusMateriais>((ref) async {
   return MeusMateriais.fromJson(jsonDecode(utf8.decode(r.bodyBytes)));
 });
 
+/// Pagina lida AGORA neste aparelho (rel -> pagina), na ordem de leitura: o "Continuar lendo"
+/// atualiza na hora em que o leitor fecha, sem esperar o servidor responder.
+final paginasLidasProvider = StateProvider<Map<String, int>>((ref) => {});
+
+void _marcarLeitura(WidgetRef ref, Material_ m, int pagina) {
+  final atual = Map<String, int>.of(ref.read(paginasLidasProvider))..remove(m.rel);
+  atual[m.rel] = pagina; // o ultimo lido fica no fim do mapa = primeiro da fileira
+  ref.read(paginasLidasProvider.notifier).state = atual;
+}
+
 /// acao: lido | tirar_lido | favoritar | desfavoritar
 Future<void> meusMateriaisAcao(WidgetRef ref, String acao, Material_ m) async {
   final token = ref.read(userProvider)?.credentials.token ?? '';
@@ -126,6 +136,7 @@ class CapaPdf extends StatelessWidget {
     return Image.network(src,
         fit: BoxFit.contain,
         alignment: Alignment.center,
+        gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
         frameBuilder: (_, child, frame, sincrono) => frame == null && !sincrono
             ? const SizedBox.shrink()
@@ -1326,13 +1337,20 @@ void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref, int? pag
     return;
   }
   // sem pagina pedida: abre onde o usuario parou (vale em qualquer aparelho; o PDF.js so lembra no navegador)
-  if (pagina == null && m.pagina > 1) pagina = m.pagina;
+  final guardada = ref?.read(paginasLidasProvider)[m.rel] ?? m.pagina;
+  if (pagina == null && guardada > 1) pagina = guardada;
+  if (ref != null && m.tipo == 'pdf') _marcarLeitura(ref, m, guardada);
   // o leitor (web/pdf/web/videoaulas.js) avisa a pagina atual: guarda para o "Continuar lendo"
+  Future<void> ultimaGravacao = Future.value();
+  int? ultimaPagina, totalPaginas;
   void aoMensagem(web.Event e) {
     final d = (e as web.MessageEvent).data.dartify();
     if (ref == null || d is! Map || d['tipo'] != 'va-pagina') return;
+    final pg = (d['pagina'] as num?)?.toInt() ?? 0;
+    if (pg > 0) ultimaPagina = pg;
+    totalPaginas = (d['paginas'] as num?)?.toInt() ?? totalPaginas;
     final token = ref.read(userProvider)?.credentials.token ?? '';
-    http.post(Uri.base.resolve('mat/api/meus'),
+    ultimaGravacao = http.post(Uri.base.resolve('mat/api/meus'),
         headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
         body: jsonEncode({'acao': 'pagina', 'url': m.url, 'pagina': d['pagina'], 'paginas': d['paginas']}));
   }
@@ -1380,9 +1398,24 @@ void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref, int? pag
         ],
       ),
     ),
-  ).then((_) {
+  ).then((_) async {
+    // na hora: o cartao do "Continuar lendo" ja mostra a pagina onde parou
+    if (ref != null && ultimaPagina != null) {
+      _marcarLeitura(ref, m, ultimaPagina!);
+      // e o servidor gera a capa dessa pagina so agora, uma vez (nao a cada pagina virada)
+      final token = ref.read(userProvider)?.credentials.token ?? '';
+      ultimaGravacao = http.post(Uri.base.resolve('mat/api/meus'),
+          headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+          body: jsonEncode({'acao': 'pagina', 'url': m.url, 'pagina': ultimaPagina, 'paginas': totalPaginas ?? 0, 'fechou': true}));
+    }
+    // ao fechar, o leitor ainda manda a pagina atual: espera chegar e ser gravada antes de atualizar
+    // o "Continuar lendo" (antes atualizava cedo demais e o cartao ficava com a pagina antiga)
+    await Future.delayed(const Duration(milliseconds: 600));
     web.window.removeEventListener('message', ouvinte);
-    if (ref != null) Future.delayed(const Duration(milliseconds: 800), () => ref.invalidate(meusMateriaisProvider));
+    try {
+      await ultimaGravacao;
+    } catch (_) {}
+    if (ref != null && context.mounted) ref.invalidate(meusMateriaisProvider);
   });
 }
 

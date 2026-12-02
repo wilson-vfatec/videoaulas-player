@@ -34,7 +34,7 @@ window.addEventListener('load', async () => {
   };
   app.eventBus.on('pagechanging', () => {
     clearTimeout(espera);
-    espera = setTimeout(avisar, 1500);
+    espera = setTimeout(avisar, 800);
   });
   window.addEventListener('pagehide', avisar);
 });

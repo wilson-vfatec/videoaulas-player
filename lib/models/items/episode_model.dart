@@ -260,7 +260,10 @@ extension EpisodeListExtensions on List<EpisodeModel> {
   }
 
   EpisodeModel? get nextUp {
-    final episodes = where((e) => e.season > 0 && e.status == EpisodeStatus.available).toList();
+    final disponiveis = where((e) => e.status == EpisodeStatus.available).toList();
+    // videoaulas.online: cursos sem temporada numerada ("Temporada Desconhecida" = 0) usam todos os episodios
+    final comTemporada = disponiveis.where((e) => e.season > 0).toList();
+    final episodes = comTemporada.isNotEmpty ? comTemporada : disponiveis;
     if (episodes.isEmpty) return null;
 
     final lastProgressIndex = episodes.lastIndexWhere((e) => e.userData.progress != 0);

@@ -145,7 +145,7 @@ extension CollectionTypeExtension on CollectionType? {
         CollectionType.photos ||
         CollectionType.livetv =>
           0.8,
-        CollectionType.playlists => 1.0,
+        CollectionType.playlists => 16 / 9,
         CollectionType.folders => 1.3,
         _ => null,
       };
