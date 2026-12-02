@@ -84,7 +84,7 @@ class _EpisodePosterState extends ConsumerState<EpisodePosters> {
             return EpisodePoster(
               episode: episode,
               heroTag: tag,
-              blur: allPlayed ? false : indexOfCurrent < index,
+              blur: false, // videoaulas.online: sem desfocar as proximas aulas
               onTap: widget.onEpisodeTap != null
                   ? () {
                       widget.onEpisodeTap?.call(
@@ -177,6 +177,25 @@ class _EpisodePosterState extends ConsumerState<EpisodePosters> {
                     ],
                   ],
                 ),
+                // videoaulas.online: a aula onde o usuario parou fica em destaque no topo
+                if (episodes.nextUp != null &&
+                    episodes.any((e) => e.userData.played || e.userData.progress > 0))
+                  LayoutBuilder(builder: (context, c) {
+                    final i = episodes.indexOf(episodes.nextUp!);
+                    final w = (c.maxWidth * 0.5).clamp(280.0, 520.0);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        Text('Continuar de onde parou',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                )),
+                        SizedBox(width: w, child: episodeItem(context, i)),
+                        const SizedBox(height: 12),
+                      ],
+                    );
+                  }),
                 LayoutBuilder(builder: (context, c) {
                   const gap = 16.0;
                   final cols = ((c.maxWidth + gap) / (280 + gap)).floor().clamp(1, 8);
@@ -393,11 +412,16 @@ class EpisodePoster extends ConsumerWidget {
                           ),
                         ),
                       if (episode.userData.played)
-                        StatusCard(
-                          color: Theme.of(context).colorScheme.primary,
-                          child: const Icon(
-                            Icons.check_rounded,
+                        // videoaulas.online: marcacao bem visivel de aula ja assistida
+                        Container(
+                          margin: const EdgeInsets.all(6),
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            shape: BoxShape.circle,
+                            boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
                           ),
+                          child: const Icon(Icons.check_rounded, size: 18, color: Color(0xFF1F2326)),
                         ),
                     ],
                   ),

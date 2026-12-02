@@ -311,7 +311,7 @@ class _PlexSearchPill extends StatelessWidget {
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: fallback.onPressed,
+          onTap: () => context.router.navigate(LibrarySearchRoute()),
           child: SizedBox(
             height: 36,
             child: Row(
