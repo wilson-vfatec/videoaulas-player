@@ -156,7 +156,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     genres: {genre.name: true},
                   ).push(context);
                 },
-                mediaStreamHelper: currentEpisode?.mediaStreams != null
+                mediaStreamHelper: null ?? currentEpisode?.mediaStreams != null
                     ? MediaStreamHelper(
                         mediaStream: currentEpisode!.mediaStreams,
                         onItemChanged: (changed) {
@@ -221,7 +221,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     contentPadding: padding,
                     label: detailsContext.localized.specialFeature(details.specialFeatures?.length ?? 2),
                     specialFeatures: details.specialFeatures ?? []),
-              if (details.related.isNotEmpty)
+              if (false && details.related.isNotEmpty) // videoaulas.online: sem "Relacionados"
                 PosterRow(
                   posters: details.related,
                   contentPadding: padding,

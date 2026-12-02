@@ -72,69 +72,12 @@ class _EpisodePosterState extends ConsumerState<EpisodePosters> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final indexOfCurrent = (episodes.nextUp != null ? episodes.indexOf(episodes.nextUp!) : 0).clamp(0, episodes.length);
-    final episodesBySeason = widget.episodes.episodesBySeason;
+  int get _indexOfCurrent =>
+      (episodes.nextUp != null ? episodes.indexOf(episodes.nextUp!) : 0).clamp(0, episodes.length);
+
+  Widget episodeItem(BuildContext context, int index) {
+    final indexOfCurrent = _indexOfCurrent;
     final allPlayed = episodes.allPlayed;
-
-    final isDPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
-
-    final constructSeasonNames = <int, String>{
-      for (final entry in episodesBySeason.entries)
-        entry.key: () {
-          if (widget.seasons.isNotEmpty) {
-            final season = widget.seasons.firstWhereOrNull((element) => element.season == entry.key);
-            if (season != null) {
-              return season.name;
-            }
-          }
-          return "${context.localized.season(1)} ${entry.key}";
-        }()
-    };
-
-    final hasSeasons = episodesBySeason.isNotEmpty && episodesBySeason.length > 1;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      spacing: 16,
-      children: [
-        HorizontalList(
-          label: widget.label,
-          titleActionsPosition: widget.titleActionsPosition,
-          revealAlignment: widget.revealAlignment,
-          onFocused: (index) {
-            widget.onFocused?.call(episodes[index]);
-          },
-          titleActions: [
-            if (!isDPad && hasSeasons) ...{
-              const SizedBox(width: 16),
-              EnumBox(
-                current: selectedSeason != null
-                    ? constructSeasonNames[selectedSeason!] ?? "${context.localized.season(1)} ${selectedSeason!}"
-                    : context.localized.all,
-                itemBuilder: (context) => [
-                  ItemActionButton(
-                    label: Text(context.localized.all),
-                    action: () => setState(() => selectedSeason = null),
-                  ),
-                  ...episodesBySeason.entries.map(
-                    (e) => ItemActionButton(
-                      label: Text(constructSeasonNames[e.key] ?? "${context.localized.season(1)} ${e.key}"),
-                      action: () {
-                        setState(() => selectedSeason = e.key);
-                      },
-                    ),
-                  )
-                ],
-              )
-            }
-          ],
-          contentPadding: widget.contentPadding,
-          startIndex: indexOfCurrent,
-          items: episodes,
-          itemBuilder: (context, index) {
             final episode = episodes[index];
             final tag = UniqueKey();
             return EpisodePoster(
@@ -170,7 +113,120 @@ class _EpisodePosterState extends ConsumerState<EpisodePosters> {
               actions: episode.generateActions(context, ref),
               isCurrentEpisode: widget.selectedEpisode == episode,
             );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final indexOfCurrent = (episodes.nextUp != null ? episodes.indexOf(episodes.nextUp!) : 0).clamp(0, episodes.length);
+    final episodesBySeason = widget.episodes.episodesBySeason;
+
+    final isDPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
+
+    final constructSeasonNames = <int, String>{
+      for (final entry in episodesBySeason.entries)
+        entry.key: () {
+          if (widget.seasons.isNotEmpty) {
+            final season = widget.seasons.firstWhereOrNull((element) => element.season == entry.key);
+            if (season != null) {
+              return season.name;
+            }
+          }
+          return "${context.localized.season(1)} ${entry.key}";
+        }()
+    };
+
+    final hasSeasons = episodesBySeason.isNotEmpty && episodesBySeason.length > 1;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        if (!isDPad)
+          // videoaulas.online: aulas em grade - quantas couberem por linha, as demais embaixo
+          Padding(
+            padding: widget.contentPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                Row(
+                  children: [
+                    if (widget.label != null)
+                      Text(widget.label!, style: Theme.of(context).textTheme.titleLarge),
+                    if (hasSeasons) ...[
+                      const SizedBox(width: 16),
+                      EnumBox(
+                        current: selectedSeason != null
+                            ? constructSeasonNames[selectedSeason!] ?? "${context.localized.season(1)} ${selectedSeason!}"
+                            : context.localized.all,
+                        itemBuilder: (context) => [
+                          ItemActionButton(
+                            label: Text(context.localized.all),
+                            action: () => setState(() => selectedSeason = null),
+                          ),
+                          ...episodesBySeason.entries.map(
+                            (e) => ItemActionButton(
+                              label: Text(constructSeasonNames[e.key] ?? "${context.localized.season(1)} ${e.key}"),
+                              action: () => setState(() => selectedSeason = e.key),
+                            ),
+                          )
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+                LayoutBuilder(builder: (context, c) {
+                  const gap = 16.0;
+                  final cols = ((c.maxWidth + gap) / (340 + gap)).floor().clamp(1, 8);
+                  final w = (c.maxWidth - gap * (cols - 1)) / cols;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: 20,
+                    children: [
+                      for (var i = 0; i < episodes.length; i++) SizedBox(width: w, child: episodeItem(context, i)),
+                    ],
+                  );
+                }),
+              ],
+            ),
+          )
+        else
+        HorizontalList(
+          label: widget.label,
+          titleActionsPosition: widget.titleActionsPosition,
+          revealAlignment: widget.revealAlignment,
+          onFocused: (index) {
+            widget.onFocused?.call(episodes[index]);
           },
+          titleActions: [
+            if (!isDPad && hasSeasons) ...{
+              const SizedBox(width: 16),
+              EnumBox(
+                current: selectedSeason != null
+                    ? constructSeasonNames[selectedSeason!] ?? "${context.localized.season(1)} ${selectedSeason!}"
+                    : context.localized.all,
+                itemBuilder: (context) => [
+                  ItemActionButton(
+                    label: Text(context.localized.all),
+                    action: () => setState(() => selectedSeason = null),
+                  ),
+                  ...episodesBySeason.entries.map(
+                    (e) => ItemActionButton(
+                      label: Text(constructSeasonNames[e.key] ?? "${context.localized.season(1)} ${e.key}"),
+                      action: () {
+                        setState(() => selectedSeason = e.key);
+                      },
+                    ),
+                  )
+                ],
+              )
+            }
+          ],
+          contentPadding: widget.contentPadding,
+          startIndex: indexOfCurrent,
+          items: episodes,
+          itemBuilder: episodeItem,
         ),
         if (isDPad && hasSeasons)
           FocusRow(

@@ -138,7 +138,7 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
 
   @override
   String playButtonLabel(AppLocalizations l10n) {
-    final string = seasonEpisodeLabel(l10n).maxLength();
+    final string = name.maxLength(); // videoaulas.online: nome da aula, sem "T0 - E10"
     return progress != 0 ? l10n.resume(string) : l10n.play(string);
   }
 
@@ -170,7 +170,7 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
   }
 
   String episodeLabel(AppLocalizations l10n) {
-    return "${seasonEpisodeLabel(l10n)} - $subText";
+    return subText ?? name; // videoaulas.online: so o nome da aula
   }
 
   String get fullName {

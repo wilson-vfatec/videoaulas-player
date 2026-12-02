@@ -14,7 +14,6 @@ import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
-import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_buttons.dart';
 import 'package:fladder/widgets/shared/custom_tooltip.dart';
@@ -189,23 +188,6 @@ class SideNavigationRail extends ConsumerWidget {
                               shouldExpand: shouldExpand,
                             ),
                           ),
-                          NavigationButton(
-                            label: context.localized.settings,
-                            selected: currentLocation.contains(const SettingsRoute().routeName),
-                            selectedIcon: const Icon(IconsaxPlusBold.setting_3),
-                            horizontal: true,
-                            expanded: shouldExpand,
-                            icon: const SizedBox.shrink(),
-                            customIcon: const ExcludeFocusTraversal(
-                                child: SizedBox.square(dimension: 40, child: SettingsUserIcon())),
-                            onPressed: () {
-                              if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
-                                context.router.push(const SettingsRoute());
-                              } else {
-                                context.router.push(const ClientSettingsRoute());
-                              }
-                            },
-                          ),
                         ],
                       ),
                     ),
@@ -267,6 +249,25 @@ class _PlexTopBar extends StatelessWidget {
           const SizedBox(width: 8),
           SizedBox(width: (width * 0.34).clamp(200.0, 480.0), child: _PlexSearchPill(fallback: searchFallback)),
           const Spacer(),
+          // videoaulas.online: configuracoes (engrenagem) e usuario no canto superior direito
+          IconButton(
+            tooltip: context.localized.settings,
+            onPressed: () => context.router.push(const ClientSettingsRoute()),
+            icon: Icon(IconsaxPlusLinear.setting_2, color: cs.onSurface),
+          ),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: 'Usuário',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => context.router.push(const SettingsRoute()),
+              child: const Padding(
+                padding: EdgeInsets.all(6),
+                child: ExcludeFocusTraversal(child: SizedBox.square(dimension: 34, child: SettingsUserIcon())),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
         ],
       ),
     );

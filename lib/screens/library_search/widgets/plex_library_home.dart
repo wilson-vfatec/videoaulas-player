@@ -11,6 +11,7 @@ import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 
 class PlexRowData {
   final String label;
@@ -148,67 +149,107 @@ class PlexLibraryRows extends ConsumerWidget {
   }
 }
 
-class _PlexCard extends ConsumerWidget {
+class _PlexCard extends ConsumerStatefulWidget {
   static const double width = 360;
   static const double height = width * 9 / 16 + 52;
   final ItemBaseModel item;
   const _PlexCard({required this.item});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PlexCard> createState() => _PlexCardState();
+}
+
+class _PlexCardState extends ConsumerState<_PlexCard> {
+  bool hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
     final cs = Theme.of(context).colorScheme;
-    final sub = item is EpisodeModel ? (item as EpisodeModel).seriesName : null;
+    final sub = item is EpisodeModel ? item.seriesName : null;
     final progress = item.userData.progress;
     return SizedBox(
-      width: width,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(2),
-        onTap: () => item.navigateTo(context, ref: ref),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(2),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Container(color: cs.surfaceContainerHigh),
-                    FladderImage(
-                      image: item.images?.primary ?? item.images?.thumb,
-                      fit: BoxFit.cover,
-                      placeHolder: Center(child: Icon(Icons.play_circle_outline, size: 40, color: cs.onSurfaceVariant)),
+      width: _PlexCard.width,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => hover = true),
+        onExit: (_) => setState(() => hover = false),
+        child: GestureDetector(
+          onTap: () => item.navigateTo(context, ref: ref),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AnimatedScale(
+                scale: hover ? 1.06 : 1.0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Container(
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(3),
+                      border: Border.all(color: cs.primary.withValues(alpha: hover ? 1 : 0), width: 2),
                     ),
-                    if (progress > 0)
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: LinearProgressIndicator(
-                          value: (progress / 100).clamp(0.0, 1.0).toDouble(),
-                          minHeight: 4,
-                          color: cs.primary,
-                          backgroundColor: Colors.black54,
-                        ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Container(color: cs.surfaceContainerHigh),
+                          FladderImage(
+                            image: item.images?.primary ?? item.images?.thumb,
+                            fit: BoxFit.cover,
+                            placeHolder: Center(child: Icon(Icons.play_circle_outline, size: 40, color: cs.onSurfaceVariant)),
+                          ),
+                          AnimatedOpacity(
+                            opacity: hover ? 1 : 0,
+                            duration: const Duration(milliseconds: 180),
+                            child: Container(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              child: Center(
+                                child: Material(
+                                  color: Colors.black.withValues(alpha: 0.55),
+                                  shape: const CircleBorder(side: BorderSide(color: Colors.white70, width: 1.5)),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () => item.play(context, ref),
+                                    child: const SizedBox.square(
+                                      dimension: 52,
+                                      child: Icon(Icons.play_arrow_rounded, size: 34, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (progress > 0)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: LinearProgressIndicator(
+                                value: (progress / 100).clamp(0.0, 1.0).toDouble(),
+                                minHeight: 4,
+                                color: cs.primary,
+                                backgroundColor: Colors.black54,
+                              ),
+                            ),
+                          if (item.userData.played)
+                            Positioned(top: 6, right: 6, child: Icon(Icons.check_circle, size: 20, color: cs.primary)),
+                        ],
                       ),
-                    if (item.userData.played)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: Icon(Icons.check_circle, size: 20, color: cs.primary),
-                      ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(item.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, color: cs.onSurface, fontWeight: FontWeight.w400)),
-            if (sub != null && sub.isNotEmpty)
-              Text(sub,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
-          ],
+              const SizedBox(height: 8),
+              Text(item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, color: cs.onSurface, fontWeight: FontWeight.w400)),
+              if (sub != null && sub.isNotEmpty)
+                Text(sub,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+            ],
+          ),
         ),
       ),
     );

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
@@ -115,10 +114,6 @@ class PosterImage extends ConsumerWidget {
             borderRadius: radius,
             color: backgroundColor,
           ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-          ),
           child: FladderImage(
             image: _resolveImage(),
             placeHolder: PosterPlaceholder(item: poster),
@@ -203,11 +198,17 @@ class PosterImage extends ConsumerWidget {
             if (poster.playAble)
               Align(
                 alignment: Alignment.center,
-                child: IconButton.filledTonal(
-                  onPressed: () => playVideo?.call(false),
-                  icon: const Icon(
-                    IconsaxPlusBold.play,
-                    size: 32,
+                // videoaulas.online: botao de play redondo, como no Plex
+                child: Material(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  shape: const CircleBorder(side: BorderSide(color: Colors.white70, width: 1.5)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => playVideo?.call(false),
+                    child: const SizedBox.square(
+                      dimension: 52,
+                      child: Icon(Icons.play_arrow_rounded, size: 34, color: Colors.white),
+                    ),
                   ),
                 ),
               ),

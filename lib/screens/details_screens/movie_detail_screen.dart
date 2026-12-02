@@ -146,7 +146,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 studios: details.overview.studios,
                 officialRating: details.overview.parentalRating,
                 communityRating: details.overview.communityRating,
-                mediaStreamHelper: details.mediaStreams.isNotEmpty
+                mediaStreamHelper: null ?? details.mediaStreams.isNotEmpty
                     ? MediaStreamHelper(
                         mediaStream: details.mediaStreams,
                         onItemChanged: (changed) {
@@ -181,7 +181,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                     contentPadding: padding,
                     label: detailsContext.localized.specialFeature(details.specialFeatures.length),
                     specialFeatures: details.specialFeatures),
-              if (details.related.isNotEmpty)
+              if (false && details.related.isNotEmpty) // videoaulas.online: sem "Relacionados"
                 PosterRow(
                   posters: details.related,
                   contentPadding: padding,

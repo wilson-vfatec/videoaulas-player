@@ -406,7 +406,7 @@ class MetadataLabels extends StatelessWidget {
             icon: null,
             label: Text(officialRating.toString()),
           ),
-        if (productionYear != null)
+        if (productionYear != null && productionYear.toString() != 'null')
           SimpleLabel(
             icon: IconsaxPlusBold.calendar,
             color: Theme.of(context).colorScheme.surfaceBright,

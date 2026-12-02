@@ -200,7 +200,11 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
           extendBodyBehindAppBar: true,
           body: Stack(
             children: [
-              AnimatedBuilder(
+              // videoaulas.online: o fundo comeca depois do menu lateral (nao passa por baixo dele)
+              Padding(
+                padding: directionalSidePadding,
+                child: ClipRect(
+                  child: AnimatedBuilder(
                 animation: _scrollController,
                 builder: (context, child) => Transform.translate(
                   offset: Offset(0, _scrollController.hasClients ? -_scrollController.offset : 0),
@@ -221,7 +225,6 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                         alignment: Alignment.topCenter,
                         child: Padding(
                           padding: EdgeInsetsDirectional.only(
-                            start: sideBarPadding / 1.5,
                             top: topBarPadding / 1.5,
                           ),
                           child: RepaintBoundary(
@@ -232,8 +235,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                 maxHeight: maxHeight.clamp(minHeight, 2500) - (20 + topBarPadding),
                               ),
                               child: FadeEdges(
-                                leftFade: sideBarPadding > 0 && !isRtl ? 0.05 : 0.0,
-                                rightFade: sideBarPadding > 0 && isRtl ? 0.05 : 0.0,
+                                leftFade: 0.0,
+                                rightFade: 0.0,
                                 topFade: topBarPadding > 0 ? 0.1 : 0.0,
                                 bottomFade: 0.2,
                                 child: FladderImage(
@@ -276,6 +279,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                       color: widget.backgroundColor,
                     ),
                   ],
+                ),
+              ),
                 ),
               ),
               FocusScope(

@@ -199,7 +199,12 @@ class FocusButtonState extends State<FocusButton> {
             valueListenable: onHover,
             builder: (context, value, child) {
               final hasFocus = widget.forceFocusOutline ? true : value;
-              return AnimatedContainer(
+              // videoaulas.online: ao receber foco a miniatura cresce um pouco (estilo Netflix)
+              return AnimatedScale(
+                scale: hasFocus && widget.visualizeFocus ? 1.06 : 1.0,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                child: AnimatedContainer(
                 duration: hasFocus ? Duration.zero : const Duration(milliseconds: 200),
                 curve: Curves.easeInOut,
                 clipBehavior: Clip.hardEdge,
@@ -209,11 +214,11 @@ class FocusButtonState extends State<FocusButton> {
                 foregroundDecoration: BoxDecoration(
                   borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius,
                   color: widget.darkOverlay && widget.visualizeFocus
-                      ? Theme.of(context).colorScheme.primaryFixedDim.withValues(alpha: hasFocus ? 0.10 : 0.0)
+                      ? Colors.black.withValues(alpha: hasFocus ? 0.35 : 0.0)
                       : null,
                   border: widget.visualizeFocus
                       ? Border.all(
-                          width: hasFocus ? 3.5 : 2,
+                          width: 2,
                           color: Theme.of(context).colorScheme.primary.withValues(alpha: hasFocus ? 1 : 0.0),
                         )
                       : null,
@@ -237,6 +242,7 @@ class FocusButtonState extends State<FocusButton> {
                       ),
                   ],
                 ),
+              ),
               );
             },
           ),
