@@ -82,7 +82,7 @@ class SharedKeys {
 
   static const String _loginCredentialsKey = 'loginCredentialsKey';
   static const String clientSettingsKey = 'videoaulasSettings';
-  static const String _homeSettingsKey = 'homeSettings';
+  static const String _homeSettingsKey = 'videoaulasHome';
   static const String _videoPlayerSettingsKey = 'videoPlayerSettings';
   static const String _subtitleSettingsKey = 'subtitleSettings';
   static const String _bookViewSettingsKey = 'bookViewSettings';
