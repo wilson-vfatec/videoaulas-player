@@ -263,12 +263,21 @@ class _PlexCardState extends ConsumerState<_PlexCard> {
   }
 }
 
-/// videoaulas.online: ultima aula acessada nesta biblioteca (para retomar com 1 clique).
-final ultimaAulaProvider = FutureProvider.autoDispose.family<ItemBaseModel?, String>((ref, parentId) async {
+/// videoaulas.online: onde o usuario parou nesta biblioteca (por usuario logado).
+/// - ultima aula pela metade -> continuar dela (do ponto exato)
+/// - ultima aula terminada   -> sugerir a proxima da sequencia
+class OndeParou {
+  final ItemBaseModel item;
+  final bool proxima;
+  const OndeParou(this.item, this.proxima);
+}
+
+final ultimaAulaProvider = FutureProvider.autoDispose.family<OndeParou?, String>((ref, parentId) async {
   try {
     final api = ref.read(jellyApiProvider);
+    final uid = api.account?.id;
     final r = await api.api.usersUserIdItemsGet(
-      userId: api.account?.id,
+      userId: uid,
       parentId: parentId,
       recursive: true,
       includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
@@ -279,8 +288,25 @@ final ultimaAulaProvider = FutureProvider.autoDispose.family<ItemBaseModel?, Str
       enableImageTypes: [ImageType.primary, ImageType.thumb],
       imageTypeLimit: 1,
     );
-    final itens = r.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
-    return itens.where((e) => e.userData.lastPlayed != null).firstOrNull;
+    final ultimo = (r.body?.items ?? []).map((e) => ItemBaseModel.fromBaseDto(e, ref)).where((e) => e.userData.lastPlayed != null).firstOrNull;
+    if (ultimo == null) return null;
+    if (!ultimo.userData.played) return OndeParou(ultimo, false);
+    // terminou: procura a proxima aula na mesma sequencia (curso ou biblioteca)
+    final pai = ultimo is EpisodeModel ? ultimo.parentId : parentId;
+    final seq = await api.api.usersUserIdItemsGet(
+      userId: uid,
+      parentId: pai,
+      recursive: true,
+      includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
+      sortBy: [ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname],
+      enableUserData: true,
+      enableImageTypes: [ImageType.primary, ImageType.thumb],
+      imageTypeLimit: 1,
+    );
+    final lista = (seq.body?.items ?? []).map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList();
+    final i = lista.indexWhere((e) => e.id == ultimo.id);
+    final prox = i >= 0 ? lista.skip(i + 1).where((e) => !e.userData.played).firstOrNull : null;
+    return prox != null ? OndeParou(prox, true) : OndeParou(ultimo, false);
   } catch (_) {
     return null;
   }
@@ -292,8 +318,9 @@ class UltimaAulaBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final item = ref.watch(ultimaAulaProvider(parentId)).value;
-    if (item == null) return const SizedBox.shrink();
+    final onde = ref.watch(ultimaAulaProvider(parentId)).value;
+    if (onde == null) return const SizedBox.shrink();
+    final item = onde.item;
     final cs = Theme.of(context).colorScheme;
     final sub = item is EpisodeModel ? item.seriesName : null;
     final progress = item.userData.progress;
@@ -316,11 +343,11 @@ class UltimaAulaBanner extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
                 children: [
-                  Text(item.userData.played ? 'Última aula assistida' : 'Continuar de onde parou',
+                  Text(onde.proxima ? 'Próxima aula' : 'Continuar de onde parou',
                       style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
                   Text(item.name, style: Theme.of(context).textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
                   if (sub != null && sub.isNotEmpty) Text(sub, style: TextStyle(color: cs.onSurfaceVariant)),
-                  if (progress > 0 && !item.userData.played)
+                  if (!onde.proxima && progress > 0)
                     SizedBox(
                       width: 260,
                       child: LinearProgressIndicator(value: (progress / 100).clamp(0.0, 1.0).toDouble(), minHeight: 4),
@@ -329,7 +356,7 @@ class UltimaAulaBanner extends ConsumerWidget {
                   FilledButton.icon(
                     onPressed: () => item.play(context, ref),
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(item.userData.played ? 'Assistir de novo' : 'Continuar'),
+                    label: Text(onde.proxima ? 'Assistir a próxima aula' : 'Continuar de onde parou'),
                   ),
                 ],
               ),

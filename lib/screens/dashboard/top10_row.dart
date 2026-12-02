@@ -97,6 +97,18 @@ Future<void> tirarDaFila(BuildContext context, WidgetRef ref, ItemBaseModel item
   if (context.mounted) FladderSnack.show('Tirado da fila: ${item.name}', context: context);
 }
 
+/// Tira do "Continuar assistindo": zera o ponto de parada da aula (so do usuario logado).
+Future<void> tirarDoContinuar(BuildContext context, WidgetRef ref, ItemBaseModel item) async {
+  final api = ref.read(jellyApiProvider);
+  await api.api.userItemsItemIdUserDataPost(
+    userId: api.account?.id,
+    itemId: item.id,
+    body: const UpdateUserItemDataDto(playbackPositionTicks: 0, playedPercentage: 0),
+  );
+  ref.invalidate(continuarProvider);
+  if (context.mounted) FladderSnack.show('Tirado de "Continuar assistindo": ${item.name}', context: context);
+}
+
 /// Continuar assistindo: as 10 ultimas aulas em andamento (numeradas como a fila).
 final continuarProvider = FutureProvider.autoDispose<List<ItemBaseModel>>((ref) async {
   try {
@@ -130,7 +142,7 @@ class ContinuarRow extends ConsumerWidget {
         items: items,
         height: 170,
         contentPadding: padding,
-        itemBuilder: (context, i) => _Top10Card(position: i + 1, item: items[i]),
+        itemBuilder: (context, i) => _Top10Card(position: i + 1, item: items[i], noContinuar: true),
       ),
     );
   }
@@ -176,7 +188,8 @@ class _Top10Card extends ConsumerStatefulWidget {
   final int position;
   final ItemBaseModel item;
   final bool naFila;
-  const _Top10Card({required this.position, required this.item, this.naFila = false});
+  final bool noContinuar;
+  const _Top10Card({required this.position, required this.item, this.naFila = false, this.noContinuar = false});
 
   @override
   ConsumerState<_Top10Card> createState() => _Top10CardState();
@@ -293,7 +306,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
                               ),
                             ),
                           ),
-                          if (widget.naFila)
+                          if (widget.naFila || widget.noContinuar)
                             Positioned(
                               top: 4,
                               right: 4,
@@ -304,10 +317,12 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
                                   color: Colors.black.withValues(alpha: 0.7),
                                   shape: const CircleBorder(),
                                   child: IconButton(
-                                    tooltip: 'Tirar da fila de exibição',
+                                    tooltip: widget.naFila ? 'Tirar da fila de exibição' : 'Tirar de Continuar assistindo',
                                     visualDensity: VisualDensity.compact,
                                     icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white),
-                                    onPressed: () => tirarDaFila(context, ref, widget.item),
+                                    onPressed: () => widget.naFila
+                                        ? tirarDaFila(context, ref, widget.item)
+                                        : tirarDoContinuar(context, ref, widget.item),
                                   ),
                                 ),
                               ),
