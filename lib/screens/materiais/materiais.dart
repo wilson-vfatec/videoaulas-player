@@ -18,13 +18,21 @@ class Material_ {
   final String nome, arquivo, tipo, url;
   final String? miniatura;
   final int tamanho;
+
+  /// onde o usuario parou no leitor (0 = ainda nao leu); so vem no "Continuar lendo"
+  final int pagina, paginas;
   Material_.fromJson(Map<String, dynamic> j)
       : nome = j['nome'] ?? '',
         arquivo = j['arquivo'] ?? '',
         tipo = (j['tipo'] ?? '').toString().toLowerCase(),
         url = j['url'] ?? '',
         miniatura = j['miniatura'],
-        tamanho = (j['tamanho'] ?? 0) as int;
+        tamanho = (j['tamanho'] ?? 0) as int,
+        pagina = (j['pagina'] ?? 0) as int,
+        paginas = (j['paginas'] ?? 0) as int;
+
+  /// 0..1 do quanto ja foi lido (null = sem registro)
+  double? get progresso => paginas > 0 && pagina > 0 ? (pagina / paginas).clamp(0.0, 1.0).toDouble() : null;
 
   /// caminho do arquivo no NAS (o link assinado muda a cada 6 h; o caminho nao)
   String get rel => url.split('/').skip(5).join('/');
@@ -142,9 +150,17 @@ class _MaterialCardState extends ConsumerState<MaterialCard> {
                     fit: StackFit.expand,
                     children: [
                       Center(child: Icon(_icone(m.tipo), size: 48, color: _cor(m.tipo))),
+                      // capa inteira e centralizada dentro do cartao (sem cortar capa deitada);
+                      // o fundo escuro cobre o icone e preenche as sobras
                       if (m.miniatura != null)
                         Image.network(Uri.base.resolve(m.miniatura!).toString(),
-                            fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                            fit: BoxFit.contain,
+                            alignment: Alignment.center,
+                            filterQuality: FilterQuality.medium,
+                            frameBuilder: (_, child, frame, sincrono) => frame == null && !sincrono
+                                ? const SizedBox.shrink()
+                                : ColoredBox(color: const Color(0xFF0B0C0E), child: child),
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                       Positioned(
                         left: 6,
                         top: 6,
@@ -248,6 +264,45 @@ final temasProvider = FutureProvider.autoDispose<List<Tema>>((ref) async {
 final avulsosProvider = FutureProvider.autoDispose.family<Map<String, List<Material_>>, String>(
     (ref, raiz) => _buscar(ref, 'mat/api/avulsos?raiz=${Uri.encodeQueryComponent(raiz)}'));
 
+/// materiais excluidos da visualizacao (so administrador; os arquivos continuam no NAS)
+final ocultosProvider =
+    FutureProvider.autoDispose<Map<String, List<Material_>>>((ref) => _buscar(ref, 'mat/api/ocultos'));
+
+/// Exclui da biblioteca (ou restaura). Nao apaga nada do NAS: so deixa de aparecer para todos.
+Future<void> _ocultar(BuildContext context, WidgetRef ref, Material_ m, {bool mostrar = false}) async {
+  if (!mostrar) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Excluir "${m.nome}" da biblioteca?'),
+        content: const Text('O material deixa de aparecer para todos os usuários do videoaulas.online.\n'
+            'O arquivo NÃO é apagado do NAS — dá para restaurar depois na pasta "Excluídos".'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Excluir da biblioteca')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+  }
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  final r = await http.post(Uri.base.resolve('mat/api/ocultar'),
+      headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+      body: jsonEncode({'acao': mostrar ? 'mostrar' : 'ocultar', 'url': m.url}));
+  ref.invalidate(avulsosProvider);
+  ref.invalidate(ocultosProvider);
+  ref.invalidate(temasProvider);
+  ref.invalidate(meusMateriaisProvider);
+  if (context.mounted) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text(r.statusCode != 200
+            ? 'Não foi possível concluir (erro ${r.statusCode}).'
+            : mostrar
+                ? 'Restaurado: ${m.nome}'
+                : 'Excluído da biblioteca: ${m.nome} (o arquivo continua no NAS)')));
+  }
+}
+
 class Tema {
   final String id, nome;
   final List<Material_> arquivos;
@@ -321,6 +376,7 @@ Future<void> _adicionarAoTema(BuildContext context, WidgetRef ref, Material_ m) 
 class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
   static const raizes = ['OAB', 'Nata', 'Meus PDFs', 'Contabilidade', 'Direito Tributário', 'Legislação Tributária'];
   static const _favoritos = '__favoritos__';
+  static const _excluidos = '__excluidos__';
   String raiz = 'OAB';
   String filtro = '';
 
@@ -334,9 +390,14 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
     final temas = ref.watch(temasProvider).value ?? [];
     final verFavoritos = raiz == _favoritos;
     final meus = ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio;
+    final verExcluidos = raiz == _excluidos;
+    final excluidos = admin ? (ref.watch(ocultosProvider).value ?? {}) : <String, List<Material_>>{};
+    final nExcluidos = excluidos.values.fold<int>(0, (a, b) => a + b.length);
     final dados = verFavoritos
         ? AsyncValue<Map<String, List<Material_>>>.data({'Favoritos': meus.favoritos})
-        : ref.watch(avulsosProvider(raiz));
+        : verExcluidos
+            ? ref.watch(ocultosProvider)
+            : ref.watch(avulsosProvider(raiz));
 
     Widget cartao(Material_ m, {Tema? tema}) => Stack(
           children: [
@@ -351,11 +412,28 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
                   onSelected: (v) async {
                     if (v == 'add') await _adicionarAoTema(context, ref, m);
                     if (v == 'rem' && tema != null) await _postTema(ref, {'acao': 'remover', 'id': tema.id, 'url': m.url});
+                    if (v == 'exc' && context.mounted) await _ocultar(context, ref, m);
+                    if (v == 'res' && context.mounted) await _ocultar(context, ref, m, mostrar: true);
                   },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'add', child: Text('Adicionar ao tema…')),
-                    if (tema != null) const PopupMenuItem(value: 'rem', child: Text('Tirar deste tema')),
-                  ],
+                  itemBuilder: (_) => verExcluidos
+                      ? const [
+                          PopupMenuItem(
+                              value: 'res',
+                              child: ListTile(
+                                  dense: true, leading: Icon(Icons.restore), title: Text('Restaurar na biblioteca'))),
+                        ]
+                      : [
+                          const PopupMenuItem(value: 'add', child: Text('Adicionar ao tema…')),
+                          if (tema != null) const PopupMenuItem(value: 'rem', child: Text('Tirar deste tema')),
+                          const PopupMenuDivider(),
+                          const PopupMenuItem(
+                              value: 'exc',
+                              child: ListTile(
+                                  dense: true,
+                                  leading: Icon(Icons.delete_outline),
+                                  title: Text('Excluir da biblioteca'),
+                                  subtitle: Text('Não apaga do NAS'))),
+                        ],
                 ),
               ),
           ],
@@ -455,23 +533,34 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
             ),
             ...raizes.map(
                 (r) => ChoiceChip(label: Text(r), selected: r == raiz, onSelected: (_) => setState(() => raiz = r))),
+            if (admin && (nExcluidos > 0 || verExcluidos))
+              ChoiceChip(
+                avatar: Icon(Icons.delete_outline, size: 16, color: cs.onSurfaceVariant),
+                showCheckmark: false,
+                label: Text('Excluídos ($nExcluidos)'),
+                tooltip: 'Excluídos da biblioteca (continuam no NAS) — ⋮ › Restaurar',
+                selected: verExcluidos,
+                onSelected: (_) => setState(() => raiz = _excluidos),
+              ),
           ],
         ),
         const SizedBox(height: 20),
-        dados.when(
-          loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-          error: (e, _) => Text('Não foi possível carregar: $e'),
+        // cada grupo e um item proprio da lista: so os grupos visiveis sao montados
+        // (antes os ~1.000 cartoes e todas as capas eram pedidos de uma vez)
+        ...dados.when(
+          loading: () => [const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))],
+          error: (e, _) => [Text('Não foi possível carregar: $e')],
           data: (g) {
             final grupos = g.map((k, v) => MapEntry(k, v.where((m) => _passa(m, k)).toList()))
               ..removeWhere((k, v) => v.isEmpty);
             if (grupos.isEmpty) {
-              return Text(verFavoritos
+              return [Text(verFavoritos
                   ? 'Nenhum favorito ainda. Clique no coração ♡ de qualquer PDF para guardar aqui.'
-                  : 'Nenhum material avulso nesta pasta.');
+                  : verExcluidos
+                      ? 'Nenhum material excluído.'
+                      : 'Nenhum material avulso nesta pasta.')];
             }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: grupos.entries
+            return grupos.entries
                   .map((e) => Padding(
                         padding: const EdgeInsets.only(bottom: 22),
                         child: Column(
@@ -488,8 +577,7 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
                           ],
                         ),
                       ))
-                  .toList(),
-            );
+                  .toList();
           },
         ),
       ],
@@ -520,8 +608,11 @@ void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref]) {
   }
   final viewId = 'pdf-${DateTime.now().microsecondsSinceEpoch}';
   ui_web.platformViewRegistry.registerViewFactory(viewId, (int _) {
+    // leitor PDF.js (o mesmo do Firefox) hospedado no site em web/pdf/, nas cores do portal;
+    // abre com 80% da largura da tela e volta onde parou (historico do proprio PDF.js)
     final f = web.HTMLIFrameElement()
-      ..src = url
+      ..src = '/pdf/web/viewer.html?file=${Uri.encodeComponent(m.url)}'
+      ..allow = 'fullscreen'
       ..style.border = 'none'
       ..style.width = '100%'
       ..style.height = '100%';

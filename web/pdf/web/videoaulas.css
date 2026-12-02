@@ -1,0 +1,55 @@
+/* videoaulas.online: leitor de PDF (PDF.js, o mesmo do Firefox) nas cores do portal - grafite + ambar */
+:root {
+  color-scheme: dark !important;
+  --main-color: #E6E7E8;
+  --body-bg-color: #141618;
+  --progressBar-color: #E5A00D;
+  --progressBar-bg-color: #2A2F33;
+  --scrollbar-color: #4A5055;
+  --scrollbar-bg-color: #141618;
+  --toolbar-bg-color: #1F2326;
+  --toolbar-border-color: #0B0C0E;
+  --sidebar-toolbar-bg-color: #1F2326;
+  --sidebar-narrow-bg-color: #181B1D;
+  --button-hover-color: rgb(229 160 13 / 0.16);
+  --toggled-btn-bg-color: rgb(229 160 13 / 0.24);
+  --toggled-hover-active-btn-color: rgb(229 160 13 / 0.32);
+  --toggled-hover-btn-outline: none;
+  --dropdown-btn-bg-color: #2A2F33;
+  --separator-color: rgb(255 255 255 / 0.10);
+  --field-color: #E6E7E8;
+  --field-bg-color: #2A2F33;
+  --field-border-color: #3A4045;
+  --doorhanger-bg-color: #262A2E;
+  --doorhanger-border-color: #0B0C0E;
+  --doorhanger-hover-color: #E6E7E8;
+  --doorhanger-hover-bg-color: rgb(229 160 13 / 0.16);
+  --doorhanger-separator-color: rgb(255 255 255 / 0.10);
+  --treeitem-color: rgb(230 231 232 / 0.85);
+  --treeitem-bg-color: rgb(229 160 13 / 0.12);
+  --treeitem-hover-color: #E5A00D;
+  --treeitem-selected-color: #E5A00D;
+  --treeitem-selected-bg-color: rgb(229 160 13 / 0.20);
+  --thumbnail-hover-color: rgb(229 160 13 / 0.25);
+  --thumbnail-selected-color: rgb(229 160 13 / 0.55);
+  --toolbar-icon-bg-color: #E6E7E8;
+  --toolbar-icon-hover-bg-color: #E5A00D;
+  --dialog-button-bg-color: #2A2F33;
+  --dialog-button-hover-bg-color: #353B40;
+  accent-color: #E5A00D;
+}
+
+/* foco e campos com o ambar do portal */
+#toolbarContainer :is(input, select):focus-visible,
+.toolbarField:focus-visible {
+  outline: 2px solid #E5A00D !important;
+}
+#findbar, #secondaryToolbar, .editorParamsToolbar, .doorHanger, .doorHangerRight {
+  background-color: var(--doorhanger-bg-color) !important;
+}
+/* paginas com sombra suave no fundo escuro */
+.pdfViewer .page {
+  border: none !important;
+  box-shadow: 0 4px 22px rgb(0 0 0 / 0.55);
+  margin-bottom: 14px !important;
+}

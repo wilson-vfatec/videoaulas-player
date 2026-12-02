@@ -187,6 +187,7 @@ class Top10Row extends ConsumerWidget {
 
 /// Continuar lendo: os ultimos PDFs abertos no leitor (numerados como o "Continuar assistindo").
 class ContinuarLendoRow extends ConsumerWidget {
+  static const _capaW = 165.0, _capaH = 220.0, _rodapeH = 52.0; // proporcao 0,75 dos cartoes da Biblioteca
   final EdgeInsets padding;
   const ContinuarLendoRow({required this.padding, super.key});
 
@@ -199,28 +200,45 @@ class ContinuarLendoRow extends ConsumerWidget {
       child: HorizontalList<Material_>(
         label: 'Continuar lendo',
         items: itens,
-        height: 170,
+        height: CartaoNumerado.alturaPara(_capaH, _rodapeH),
         contentPadding: padding,
         itemBuilder: (context, i) {
           final m = itens[i];
           return CartaoNumerado(
             position: i + 1,
             titulo: m.nome,
+            // mesmo cartao da Biblioteca de PDFs: capa em pe inteira, nome e tamanho embaixo
+            thumbW: _capaW,
+            thumbH: _capaH,
+            rodapeH: _rodapeH,
+            rodape: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(m.nome, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                  Text(m.tamanhoTxt,
+                      style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
             onTap: () => abrirMaterial(m, context, ref),
             tooltipFechar: 'Tirar de Continuar lendo',
             onFechar: () async {
               await meusMateriaisAcao(ref, 'tirar_lido', m);
               if (context.mounted) FladderSnack.show('Tirado de "Continuar lendo": ${m.nome}', context: context);
             },
-            // 1a pagina do PDF no mesmo quadro 16:9 das aulas (mostra o alto da pagina)
             imagem: Stack(
               fit: StackFit.expand,
               children: [
                 Center(child: Icon(Icons.picture_as_pdf_outlined, size: 48, color: const Color(0xFFE5534B))),
                 if (m.miniatura != null)
                   Image.network(Uri.base.resolve(m.miniatura!).toString(),
-                      fit: BoxFit.cover,
-                      alignment: Alignment.topCenter,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.medium,
+                      frameBuilder: (_, child, frame, sincrono) => frame == null && !sincrono
+                          ? const SizedBox.shrink()
+                          : ColoredBox(color: const Color(0xFF0B0C0E), child: child),
                       errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                 Positioned(
                   left: 6,
@@ -276,6 +294,13 @@ class CartaoNumerado extends StatefulWidget {
   final VoidCallback? onFechar;
   final String tooltipFechar;
   final double? progresso;
+
+  /// tamanho da miniatura (padrao 16:9 das aulas; o PDF usa capa em pe, como na Biblioteca)
+  final double thumbW, thumbH;
+
+  /// texto abaixo da miniatura (no lugar do titulo sobre a imagem), como nos cartoes da Biblioteca
+  final Widget? rodape;
+  final double rodapeH;
   const CartaoNumerado({
     required this.position,
     required this.titulo,
@@ -284,8 +309,15 @@ class CartaoNumerado extends StatefulWidget {
     this.onFechar,
     this.tooltipFechar = 'Tirar',
     this.progresso,
+    this.thumbW = 250,
+    this.thumbH = 250 * 9 / 16,
+    this.rodape,
+    this.rodapeH = 0,
     super.key,
   });
+
+  /// altura total do item (para a fileira)
+  static double alturaPara(double thumbH, double rodapeH) => thumbH + 29.375 + rodapeH;
 
   @override
   State<CartaoNumerado> createState() => _CartaoNumeradoState();
@@ -294,20 +326,25 @@ class CartaoNumerado extends StatefulWidget {
 class _CartaoNumeradoState extends State<CartaoNumerado> {
   bool hover = false;
 
+  // escala do numero: 1 = miniatura de 140,6 px de altura (16:9 com 250 de largura)
+  double get _k => widget.thumbH / 140.625;
+
   TextStyle _numStyle(Paint p) => TextStyle(
         fontFamily: 'Montserrat',
-        fontSize: 186, // altura do algarismo (Montserrat Black ~0,75 em) = altura da miniatura
+        fontSize: 186 * _k, // altura do algarismo (Montserrat Black ~0,75 em) = altura da miniatura
         height: 1.0,
         fontWeight: FontWeight.w900,
-        letterSpacing: widget.position >= 10 ? -10 : 0,
+        letterSpacing: widget.position >= 10 ? -10 * _k : 0,
         foreground: p,
       );
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    const thumbW = 250.0;
-    const thumbH = thumbW * 9 / 16;
+    final thumbW = widget.thumbW;
+    final thumbH = widget.thumbH;
+    final rodapeH = widget.rodape == null ? 0.0 : widget.rodapeH;
+    final alturaItem = CartaoNumerado.alturaPara(thumbH, rodapeH);
     // largura real do algarismo (para a miniatura encostar nele, como na Netflix)
     final tp = TextPainter(
       text: TextSpan(text: '${widget.position}', style: _numStyle(Paint())),
@@ -317,8 +354,8 @@ class _CartaoNumeradoState extends State<CartaoNumerado> {
     final sobreposicao = numW * 0.28; // a miniatura cobre ~1/4 do lado direito do numero (como na Netflix)
     // alinha a BASE do algarismo com a base da miniatura
     final baseline = tp.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    const baseY = 166.0; // base da miniatura dentro do item (altura 170, margem 4)
-    final numTop = baseY - baseline - 18; // ajuste fino medido na tela (overshoot do glifo)
+    final baseY = alturaItem - 4 - rodapeH; // base da miniatura dentro do item (margem 4)
+    final numTop = baseY - baseline - 18 * _k; // ajuste fino medido na tela (overshoot do glifo)
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => hover = true),
@@ -327,7 +364,7 @@ class _CartaoNumeradoState extends State<CartaoNumerado> {
         onTap: widget.onTap,
         child: SizedBox(
           width: numW - sobreposicao + thumbW + 44, // 44 = espaco ate o proximo numero
-          height: 170,
+          height: alturaItem,
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.bottomLeft,
@@ -350,14 +387,22 @@ class _CartaoNumeradoState extends State<CartaoNumerado> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [Color(0xFF3C3C3C), Color(0xFF8A8A8A)],
-                        ).createShader(const Rect.fromLTWH(0, -40, 400, 240))),
+                        ).createShader(Rect.fromLTWH(0, -40 * _k, 400 * _k, 240 * _k))),
                     ),
                   ],
                 ),
               ),
+              if (widget.rodape != null)
+                Positioned(
+                  left: numW - sobreposicao,
+                  bottom: 0,
+                  width: thumbW,
+                  height: rodapeH,
+                  child: widget.rodape!,
+                ),
               Positioned(
                 left: numW - sobreposicao,
-                bottom: 4,
+                bottom: 4 + rodapeH,
                 child: Container(
                   width: thumbW,
                   height: thumbH,
@@ -376,7 +421,8 @@ class _CartaoNumeradoState extends State<CartaoNumerado> {
                       children: [
                         Container(color: cs.surfaceContainerHigh),
                         widget.imagem,
-                        Align(
+                        if (widget.rodape == null)
+                          Align(
                           alignment: Alignment.bottomLeft,
                           child: Container(
                             width: double.infinity,
