@@ -11,6 +11,7 @@ import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:fladder/screens/materiais/materiais.dart';
 import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 
 class PlexRowData {
@@ -73,9 +74,10 @@ final plexLibraryRowsProvider = FutureProvider.autoDispose.family<List<PlexRowDa
 /// Cabecalho da biblioteca: titulo a esquerda, abas Recomendado | Biblioteca no centro.
 class PlexLibraryHeader extends StatelessWidget {
   final String title;
+  final String? itemId;
   final bool recommended;
   final ValueChanged<bool> onChanged;
-  const PlexLibraryHeader({required this.title, required this.recommended, required this.onChanged, super.key});
+  const PlexLibraryHeader({required this.title, this.itemId, required this.recommended, required this.onChanged, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +108,7 @@ class PlexLibraryHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: cs.onSurface)),
           ),
+          if (itemId != null) BotaoMateriais(itemId: itemId!),
 
         ],
       ),

@@ -101,7 +101,7 @@ extension CollectionTypeExtension on CollectionType? {
       case CollectionType.movies:
         return outlined ? Icons.videocam_outlined : Icons.videocam_rounded;
       case CollectionType.tvshows:
-        return outlined ? Icons.desktop_windows_outlined : Icons.desktop_windows_rounded;
+        return outlined ? Icons.videocam_outlined : Icons.videocam_rounded;
       case CollectionType.boxsets:
         return outlined ? IconsaxPlusLinear.box : IconsaxPlusBold.box;
       case CollectionType.folders:

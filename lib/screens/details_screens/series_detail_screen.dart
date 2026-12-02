@@ -184,6 +184,10 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     );
                   }),
                 ),
+              Padding( // videoaulas.online: materiais do curso logo no inicio
+                padding: padding,
+                child: Align(alignment: Alignment.centerLeft, child: BotaoMateriais(itemId: details.id)),
+              ),
               if (details.availableEpisodes?.isNotEmpty ?? false)
                 Builder(builder: (context) {
                   return EpisodePosters(
@@ -222,7 +226,6 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     contentPadding: padding,
                     label: detailsContext.localized.specialFeature(details.specialFeatures?.length ?? 2),
                     specialFeatures: details.specialFeatures ?? []),
-              MateriaisDoItem(itemId: details.id, padding: padding), // videoaulas.online
               if (false && details.related.isNotEmpty) // videoaulas.online: sem "Relacionados"
                 PosterRow(
                   posters: details.related,

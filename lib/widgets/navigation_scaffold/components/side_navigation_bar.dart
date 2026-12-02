@@ -267,10 +267,37 @@ class _PlexTopBar extends StatelessWidget {
           const SizedBox(width: 4),
           // videoaulas.online: menu do usuario (Configuracoes / Sair)
           const _MenuUsuario(),
+          const SizedBox(width: 4),
+          Consumer(
+            builder: (context, ref, _) => TextButton.icon(
+              onPressed: () => _sair(context, ref),
+              icon: Icon(Icons.logout_rounded, size: 18, color: cs.onSurface),
+              label: Text('Sair', style: TextStyle(color: cs.onSurface)),
+            ),
+          ),
           const SizedBox(width: 8),
         ],
       ),
     );
+  }
+}
+
+Future<void> _sair(BuildContext context, WidgetRef ref) async {
+  final user = ref.read(userProvider);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Sair do videoaulas.online?'),
+      content: Text('Você vai precisar entrar de novo com o usuário ${user?.name ?? ''}.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sair')),
+      ],
+    ),
+  );
+  if (ok == true) {
+    await ref.read(authProvider.notifier).logOutUser();
+    if (context.mounted) context.router.replaceAll([LoginRoute()]);
   }
 }
 

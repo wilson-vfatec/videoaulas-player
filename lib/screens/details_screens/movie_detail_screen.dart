@@ -182,7 +182,10 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                     contentPadding: padding,
                     label: detailsContext.localized.specialFeature(details.specialFeatures.length),
                     specialFeatures: details.specialFeatures),
-              MateriaisDoItem(itemId: details.id, padding: padding), // videoaulas.online
+              Padding( // videoaulas.online: materiais da aula
+                padding: padding,
+                child: Align(alignment: Alignment.centerLeft, child: BotaoMateriais(itemId: details.id)),
+              ),
               if (false && details.related.isNotEmpty) // videoaulas.online: sem "Relacionados"
                 PosterRow(
                   posters: details.related,

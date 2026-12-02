@@ -177,11 +177,14 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                       )
                     : null,
               ),
+              Padding( // videoaulas.online: materiais da aula
+                padding: padding,
+                child: Align(alignment: Alignment.centerLeft, child: BotaoMateriais(itemId: episodeDetails.id)),
+              ),
               if (episodeDetails.overview.summary.isNotEmpty == true)
                 ExpandingText(
                   text: episodeDetails.overview.summary,
                 ).padding(padding),
-              MateriaisDoItem(itemId: episodeDetails.id, padding: padding), // videoaulas.online
               if (episodeDetails.chapters.isNotEmpty)
                 ChapterRow(
                   chapters: episodeDetails.chapters,

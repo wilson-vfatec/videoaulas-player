@@ -14,6 +14,8 @@ import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/playlist_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/screens/materiais/materiais.dart';
 import 'package:fladder/screens/settings/filters/filters_dialog_popup.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
@@ -82,7 +84,26 @@ class SideNavigationButtons extends ConsumerWidget {
           );
         },
       ),
-      if (views.isNotEmpty) LabelDivider(label: context.localized.library(2), shouldExpand: shouldExpand),
+      if (views.isNotEmpty)
+        LabelDivider(
+          label: 'Videoaulas',
+          shouldExpand: shouldExpand,
+          // videoaulas.online: "..." para criar biblioteca a partir de uma pasta do NAS
+          action: ref.read(userProvider)?.policy?.isAdministrator == true
+              ? PopupMenuButton<String>(
+                  tooltip: 'Opções',
+                  icon: const Icon(Icons.more_horiz, size: 18),
+                  onSelected: (_) =>
+                      novaBiblioteca(context, ref, aoCriar: () => ref.read(viewsProvider.notifier).fetchViews()),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                        value: 'nova',
+                        child: ListTile(
+                            dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Nova biblioteca…'))),
+                  ],
+                )
+              : null,
+        ),
       if (musicDashboard) ...[
         ...buildMusicDashboardNavItems(
           context,

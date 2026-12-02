@@ -672,6 +672,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                           SliverToBoxAdapter(
                             child: PlexLibraryHeader(
                               title: libraryRoot.name,
+                              itemId: libraryRoot.id,
                               recommended: plexRecommended,
                               onChanged: (value) => setState(() => plexRecommended = value),
                             ),

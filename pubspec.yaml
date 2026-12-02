@@ -247,7 +247,8 @@ flutter:
 
     - family: Montserrat
       fonts:
-        - asset: assets/fonts/montserrat/Montserrat.ttf
+        - asset: assets/fonts/montserrat/Montserrat-Black.ttf
+          weight: 900
 
     - family: OpenSans
       fonts:

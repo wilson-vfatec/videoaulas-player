@@ -245,3 +245,183 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
     );
   }
 }
+
+/// Botao "Materiais (n)" para o topo do modulo/curso: abre os materiais para ler ou baixar.
+class BotaoMateriais extends ConsumerWidget {
+  final String itemId;
+  const BotaoMateriais({required this.itemId, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final g = ref.watch(materiaisDoItemProvider(itemId)).value ?? {};
+    if (g.isEmpty) return const SizedBox.shrink();
+    final total = g.values.fold<int>(0, (a, b) => a + b.length);
+    return FilledButton.tonalIcon(
+      onPressed: () => showDialog(
+        context: context,
+        builder: (c) => Dialog(
+          insetPadding: const EdgeInsets.all(32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000, maxHeight: 700),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.library_books_outlined),
+                  title: Text('Materiais ($total)'),
+                  subtitle: const Text('Clique para ler (PDF) ou baixar'),
+                  trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c)),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: g.entries.map((e) => _grupo(c, e.key, e.value)).toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      icon: const Icon(Icons.library_books_outlined, size: 18),
+      label: Text('Materiais ($total)'),
+    );
+  }
+}
+
+/// Dialogo "Nova biblioteca": escolhe a pasta do NAS, o nome e o tipo (so administrador).
+Future<void> novaBiblioteca(BuildContext context, WidgetRef ref, {VoidCallback? aoCriar}) async {
+  await showDialog(context: context, builder: (c) => _NovaBiblioteca(aoCriar: aoCriar));
+}
+
+class _NovaBiblioteca extends ConsumerStatefulWidget {
+  final VoidCallback? aoCriar;
+  const _NovaBiblioteca({this.aoCriar});
+  @override
+  ConsumerState<_NovaBiblioteca> createState() => _NovaBibliotecaState();
+}
+
+class _NovaBibliotecaState extends ConsumerState<_NovaBiblioteca> {
+  String rel = '';
+  List<String> pastas = [];
+  bool carregando = true;
+  String tipo = 'tvshows';
+  final nome = TextEditingController();
+  String? erro;
+  bool salvando = false;
+
+  Map<String, String> get _h => {'Authorization': 'MediaBrowser Token="${ref.read(userProvider)?.credentials.token ?? ''}"'};
+
+  @override
+  void initState() {
+    super.initState();
+    _abrir('');
+  }
+
+  Future<void> _abrir(String r) async {
+    setState(() => carregando = true);
+    final resp = await http.get(Uri.base.resolve('mat/api/pastas?rel=${Uri.encodeQueryComponent(r)}'), headers: _h);
+    final j = jsonDecode(utf8.decode(resp.bodyBytes));
+    setState(() {
+      rel = r;
+      pastas = ((j['pastas'] as List?) ?? []).cast<String>();
+      carregando = false;
+      if (r.isNotEmpty) nome.text = r.split('/').last;
+    });
+  }
+
+  Future<void> _criar() async {
+    setState(() {
+      salvando = true;
+      erro = null;
+    });
+    final resp = await http.post(Uri.base.resolve('mat/api/criar-biblioteca'),
+        headers: {..._h, 'Content-Type': 'application/json'},
+        body: jsonEncode({'nome': nome.text.trim(), 'rel': rel, 'tipo': tipo}));
+    final j = jsonDecode(utf8.decode(resp.bodyBytes));
+    if (!mounted) return;
+    if (resp.statusCode == 200) {
+      Navigator.pop(context);
+      widget.aoCriar?.call();
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('Biblioteca "${j['nome']}" criada. As aulas aparecem em alguns minutos.')));
+    } else {
+      setState(() {
+        salvando = false;
+        erro = j['erro']?.toString() ?? 'Erro ${resp.statusCode}';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final partes = rel.isEmpty ? <String>[] : rel.split('/');
+    return AlertDialog(
+      title: const Text('Nova biblioteca'),
+      content: SizedBox(
+        width: 560,
+        height: 460,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Text('1. Escolha a pasta do NAS (MyVideos):', style: TextStyle(color: cs.onSurfaceVariant)),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton(onPressed: () => _abrir(''), child: const Text('MyVideos')),
+                for (var i = 0; i < partes.length; i++) ...[
+                  const Icon(Icons.chevron_right, size: 16),
+                  TextButton(onPressed: () => _abrir(partes.sublist(0, i + 1).join('/')), child: Text(partes[i])),
+                ],
+              ],
+            ),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(6)),
+                child: carregando
+                    ? const Center(child: CircularProgressIndicator())
+                    : pastas.isEmpty
+                        ? const Center(child: Text('Sem subpastas aqui.'))
+                        : ListView(
+                            children: pastas
+                                .map((p) => ListTile(
+                                      dense: true,
+                                      leading: const Icon(Icons.folder_outlined),
+                                      title: Text(p),
+                                      onTap: () => _abrir(rel.isEmpty ? p : '$rel/$p'),
+                                    ))
+                                .toList(),
+                          ),
+              ),
+            ),
+            Text('2. Nome e tipo:', style: TextStyle(color: cs.onSurfaceVariant)),
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(child: TextField(controller: nome, decoration: const InputDecoration(labelText: 'Nome da biblioteca', isDense: true))),
+                DropdownButton<String>(
+                  value: tipo,
+                  items: const [
+                    DropdownMenuItem(value: 'tvshows', child: Text('Cursos com módulos')),
+                    DropdownMenuItem(value: 'movies', child: Text('Lista de aulas')),
+                  ],
+                  onChanged: (v) => setState(() => tipo = v ?? 'tvshows'),
+                ),
+              ],
+            ),
+            if (erro != null) Text(erro!, style: TextStyle(color: cs.error)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(
+          onPressed: rel.isEmpty || salvando ? null : _criar,
+          child: Text(salvando ? 'Criando…' : 'Criar com a pasta "${partes.isEmpty ? '' : partes.last}"'),
+        ),
+      ],
+    );
+  }
+}
