@@ -179,7 +179,7 @@ class _EpisodePosterState extends ConsumerState<EpisodePosters> {
                 ),
                 LayoutBuilder(builder: (context, c) {
                   const gap = 16.0;
-                  final cols = ((c.maxWidth + gap) / (340 + gap)).floor().clamp(1, 8);
+                  final cols = ((c.maxWidth + gap) / (280 + gap)).floor().clamp(1, 8);
                   final w = (c.maxWidth - gap * (cols - 1)) / cols;
                   return Wrap(
                     spacing: gap,

@@ -131,11 +131,10 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
 
   TextStyle _numStyle(Paint p) => TextStyle(
         fontFamily: 'Montserrat',
-        fontSize: 190,
+        fontSize: 205,
         height: 0.8,
-        fontWeight: FontWeight.w800,
-        fontVariations: const [FontVariation('wght', 800)],
-        letterSpacing: -12,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -16,
         foreground: p,
       );
 
@@ -144,7 +143,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
     final cs = Theme.of(context).colorScheme;
     const thumbW = 250.0;
     const thumbH = thumbW * 9 / 16;
-    final numW = widget.position >= 10 ? 215.0 : 128.0;
+    final numW = widget.position >= 10 ? 250.0 : 150.0;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => hover = true),
@@ -152,7 +151,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
       child: GestureDetector(
         onTap: () => widget.item.navigateTo(context, ref: ref),
         child: SizedBox(
-          width: numW + thumbW - 18,
+          width: numW + thumbW - 35,
           height: 170,
           child: Stack(
             clipBehavior: Clip.none,
@@ -171,7 +170,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
                       '${widget.position}',
                       style: _numStyle(Paint()
                         ..style = PaintingStyle.stroke
-                        ..strokeWidth = 1.8
+                        ..strokeWidth = 2.0
                         ..shader = const LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
@@ -182,7 +181,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
                 ),
               ),
               Positioned(
-                left: numW - 18,
+                left: numW - 35,
                 bottom: 4,
                 child: AnimatedScale(
                   scale: 1.0,

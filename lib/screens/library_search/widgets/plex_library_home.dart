@@ -106,10 +106,7 @@ class PlexLibraryHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: cs.onSurface)),
           ),
-          tab('Recomendado', recommended, () => onChanged(true)),
-          const SizedBox(width: 12),
-          tab('Biblioteca', !recommended, () => onChanged(false)),
-          const Expanded(child: SizedBox()),
+
         ],
       ),
     );

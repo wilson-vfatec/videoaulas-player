@@ -95,7 +95,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
   late double lastScale = 0;
 
   bool loadOnStart = false;
-  bool plexRecommended = true;
+  bool plexRecommended = false; // videoaulas.online: sem a aba Recomendado
 
   Key get uniqueKey => Key(widget.parentId?.join(',').toString() ?? "EmptySearch");
   StateNotifierProvider<LibrarySearchNotifier, LibrarySearchModel> get providerKey =>

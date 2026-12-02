@@ -278,6 +278,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             posters: [...allResume, ...dashboardData.nextUp],
                           ),
                       ],
+                    DashboardSorting.recentlyAdded when true => <Widget>[], // videoaulas.online: sem "mais recentes"
                     DashboardSorting.recentlyAdded => [
                         ...views.dashboardViews
                             .where(

@@ -61,6 +61,8 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
   }
 
   Future<void> fetchRecentlyAdded({Set<String> libraryIds = const {}}) async {
+    // videoaulas.online: sem as fileiras "mais recentes" na inicial (eram 43 consultas e poluiam a tela)
+    return;
     final showAllCollections = ref.read(clientSettingsProvider.select((value) => value.showAllCollectionTypes));
     final views = state.dashboardViews.where((view) => libraryIds.isEmpty || libraryIds.contains(view.id));
     if (views.isEmpty) return;
