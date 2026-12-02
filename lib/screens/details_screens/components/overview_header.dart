@@ -308,7 +308,7 @@ class OverviewHeader extends ConsumerWidget {
                 spacing: 6,
                 children: [
                   ?mainButton,
-                  if (mediaStreamHelper != null)
+                  if (false && mediaStreamHelper != null) // videoaulas.online: sem HD SDR / audio / legenda
                     Center(
                       child: FittedBox(
                         child: Row(
@@ -342,7 +342,7 @@ class OverviewHeader extends ConsumerWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       mainButton,
-                      if (mediaStreamHelper != null)
+                      if (false && mediaStreamHelper != null) // videoaulas.online: sem HD SDR / audio / legenda
                         Row(
                           spacing: 4,
                           mainAxisSize: MainAxisSize.min,

@@ -156,7 +156,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     genres: {genre.name: true},
                   ).push(context);
                 },
-                mediaStreamHelper: null ?? currentEpisode?.mediaStreams != null
+                mediaStreamHelper: currentEpisode?.mediaStreams != null
                     ? MediaStreamHelper(
                         mediaStream: currentEpisode!.mediaStreams,
                         onItemChanged: (changed) {
@@ -206,7 +206,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                     episodes: details.availableEpisodes ?? [],
                   );
                 }),
-              if (details.seasons?.isNotEmpty ?? false)
+              if (false && (details.seasons?.isNotEmpty ?? false)) // videoaulas.online: sem a secao Temporada
                 SeasonsRow(
                   contentPadding: padding,
                   seasons: details.seasons,

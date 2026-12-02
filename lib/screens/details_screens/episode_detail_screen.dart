@@ -164,7 +164,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                 },
                 officialRating: details.episode?.overview.parentalRating,
                 communityRating: details.episode?.overview.communityRating,
-                mediaStreamHelper: null ?? details.episode?.mediaStreams != null
+                mediaStreamHelper: details.episode?.mediaStreams != null
                     ? MediaStreamHelper(
                         mediaStream: details.episode!.mediaStreams,
                         onItemChanged: (changed) {

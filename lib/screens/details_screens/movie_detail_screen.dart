@@ -146,7 +146,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 studios: details.overview.studios,
                 officialRating: details.overview.parentalRating,
                 communityRating: details.overview.communityRating,
-                mediaStreamHelper: null ?? details.mediaStreams.isNotEmpty
+                mediaStreamHelper: details.mediaStreams.isNotEmpty
                     ? MediaStreamHelper(
                         mediaStream: details.mediaStreams,
                         onItemChanged: (changed) {
