@@ -163,11 +163,19 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
           final libraryTotalCount = newLibraryItemCounts[folder.id];
           if (libraryTotalCount != null && lastIndices != null && libraryTotalCount <= lastIndices) return null;
 
-          final libraryItems = await _loadLibrary(
-            id: folder.id,
-            startIndex: lastIndices,
-            limit: pageSize ~/ state.folderOverwrite.length,
-          );
+          // videoaulas.online: playlist aberta vem na ordem da propria playlist (a mesma do Reproduzir tudo),
+          // nao em ordem alfabetica
+          final libraryItems = folder is PlaylistModel
+              ? await _loadPlaylistItems(
+                  id: folder.id,
+                  startIndex: lastIndices ?? 0,
+                  limit: pageSize ~/ state.folderOverwrite.length,
+                )
+              : await _loadLibrary(
+                  id: folder.id,
+                  startIndex: lastIndices,
+                  limit: pageSize ~/ state.folderOverwrite.length,
+                );
 
           if (libraryItems != null) {
             newLibraryItemCounts[folder.id] = libraryItems.totalRecordCount ?? 0;
