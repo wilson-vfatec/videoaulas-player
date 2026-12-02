@@ -130,11 +130,11 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
   bool hover = false;
 
   TextStyle _numStyle(Paint p) => TextStyle(
-        fontFamily: 'OpenSans',
-        fontSize: 200,
-        height: 0.86,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -14,
+        fontFamily: 'Rubik',
+        fontSize: 196,
+        height: 0.78,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -10,
         foreground: p,
       );
 
@@ -143,7 +143,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
     final cs = Theme.of(context).colorScheme;
     const thumbW = 250.0;
     const thumbH = thumbW * 9 / 16;
-    final numW = widget.position >= 10 ? 190.0 : 120.0;
+    final numW = widget.position >= 10 ? 215.0 : 128.0;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => hover = true),
@@ -151,32 +151,41 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
       child: GestureDetector(
         onTap: () => widget.item.navigateTo(context, ref: ref),
         child: SizedBox(
-          width: numW + thumbW - 30,
+          width: numW + thumbW - 18,
           height: 170,
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.bottomLeft,
             children: [
-              // numero no estilo Netflix: algarismo alto, preenchimento escuro e contorno cinza fino
+              // numero no estilo Netflix: algarismo geometrico pesado, miolo da cor do fundo,
+              // contorno cinza fino em degrade (mais claro embaixo)
               Positioned(
                 left: 0,
-                bottom: 0,
+                bottom: 2,
                 child: Stack(
                   children: [
-                    Text('${widget.position}', style: _numStyle(Paint()..color = const Color(0xFF141618))),
-                    Text(
-                      '${widget.position}',
-                      style: _numStyle(Paint()
-                        ..style = PaintingStyle.stroke
-                        ..strokeWidth = 2.5
-                        ..color = const Color(0xFF5F6368)),
+                    Text('${widget.position}', style: _numStyle(Paint()..color = cs.surface)),
+                    ShaderMask(
+                      blendMode: BlendMode.srcIn,
+                      shaderCallback: (r) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF4A4A4A), Color(0xFF9A9A9A)],
+                      ).createShader(r),
+                      child: Text(
+                        '${widget.position}',
+                        style: _numStyle(Paint()
+                          ..style = PaintingStyle.stroke
+                          ..strokeWidth = 2.2
+                          ..color = Colors.white),
+                      ),
                     ),
                   ],
                 ),
               ),
               Positioned(
-                left: numW - 30,
-                bottom: 8,
+                left: numW - 18,
+                bottom: 4,
                 child: AnimatedScale(
                   scale: 1.0,
                   duration: const Duration(milliseconds: 180),
