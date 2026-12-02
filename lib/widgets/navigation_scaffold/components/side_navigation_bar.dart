@@ -253,7 +253,7 @@ class _PlexTopBar extends StatelessWidget {
           IconButton(
             tooltip: context.localized.settings,
             onPressed: () => context.router.push(const ClientSettingsRoute()),
-            icon: Icon(IconsaxPlusLinear.setting_2, color: cs.onSurface),
+            icon: Icon(Icons.settings_outlined, color: cs.onSurface, size: 24),
           ),
           const SizedBox(width: 4),
           Tooltip(

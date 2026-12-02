@@ -47,27 +47,42 @@ class VideoaulasIcon extends StatelessWidget {
 }
 
 class _IconPainter extends CustomPainter {
+  // Icone: "tela" ambar arredondada com play grafite e barrinha de progresso - legivel no fundo escuro
   @override
   void paint(Canvas canvas, Size s) {
     final w = s.width;
-    final bg = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(w * 0.22));
-    canvas.drawRRect(bg, Paint()..color = const Color(0xFF1F2326));
+    final tela = RRect.fromLTRBR(0, w * 0.06, w, w * 0.94, Radius.circular(w * 0.2));
     canvas.drawRRect(
-        bg,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w * 0.02
-          ..color = Colors.white.withAlpha(28));
-    final amber = Paint()..color = const Color(0xFFE5A00D);
+      tela,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF5B82E), Color(0xFFE5A00D), Color(0xFFCC8A00)],
+        ).createShader(Offset.zero & s),
+    );
+    final escuro = Paint()..color = const Color(0xFF1F2326);
     final play = Path()
-      ..moveTo(w * 0.38, w * 0.24)
-      ..lineTo(w * 0.72, w * 0.45)
+      ..moveTo(w * 0.38, w * 0.26)
+      ..lineTo(w * 0.70, w * 0.46)
       ..lineTo(w * 0.38, w * 0.66)
       ..close();
-    canvas.drawPath(play, amber);
-    final track = RRect.fromLTRBR(w * 0.2, w * 0.76, w * 0.8, w * 0.82, Radius.circular(w * 0.03));
-    canvas.drawRRect(track, Paint()..color = const Color(0xFF3A3F43));
-    canvas.drawRRect(RRect.fromLTRBR(w * 0.2, w * 0.76, w * 0.55, w * 0.82, Radius.circular(w * 0.03)), amber);
+    canvas.drawPath(
+        play,
+        escuro
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.fill);
+    canvas.drawPath(
+        play,
+        Paint()
+          ..color = const Color(0xFF1F2326)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w * 0.06
+          ..strokeJoin = StrokeJoin.round);
+    final y = w * 0.78;
+    canvas.drawRRect(RRect.fromLTRBR(w * 0.18, y, w * 0.82, y + w * 0.05, Radius.circular(w * 0.03)),
+        Paint()..color = const Color(0x661F2326));
+    canvas.drawRRect(RRect.fromLTRBR(w * 0.18, y, w * 0.52, y + w * 0.05, Radius.circular(w * 0.03)), escuro);
   }
 
   @override
