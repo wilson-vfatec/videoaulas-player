@@ -1,4 +1,4 @@
-// videoaulas.online: fileira "Top 10 mais assistidos" (estilo Netflix, com numeros grandes vazados).
+// videoaulas.online: fileiras numeradas estilo Netflix (Continuar assistindo, Fila de exibicao, Continuar lendo).
 // O ranking e calculado na VPS (videoaulas-top10.py) e publicado em /top10.json.
 
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +12,7 @@ import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
+import 'package:fladder/screens/materiais/materiais.dart';
 
 const filaNome = 'Fila de exibição';
 
@@ -184,7 +185,63 @@ class Top10Row extends ConsumerWidget {
   }
 }
 
-class _Top10Card extends ConsumerStatefulWidget {
+/// Continuar lendo: os ultimos PDFs abertos no leitor (numerados como o "Continuar assistindo").
+class ContinuarLendoRow extends ConsumerWidget {
+  final EdgeInsets padding;
+  const ContinuarLendoRow({required this.padding, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final itens = (ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio).lidos;
+    if (itens.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: HorizontalList<Material_>(
+        label: 'Continuar lendo',
+        items: itens,
+        height: 170,
+        contentPadding: padding,
+        itemBuilder: (context, i) {
+          final m = itens[i];
+          return CartaoNumerado(
+            position: i + 1,
+            titulo: m.nome,
+            onTap: () => abrirMaterial(m, context, ref),
+            tooltipFechar: 'Tirar de Continuar lendo',
+            onFechar: () async {
+              await meusMateriaisAcao(ref, 'tirar_lido', m);
+              if (context.mounted) FladderSnack.show('Tirado de "Continuar lendo": ${m.nome}', context: context);
+            },
+            // 1a pagina do PDF no mesmo quadro 16:9 das aulas (mostra o alto da pagina)
+            imagem: Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(child: Icon(Icons.picture_as_pdf_outlined, size: 48, color: const Color(0xFFE5534B))),
+                if (m.miniatura != null)
+                  Image.network(Uri.base.resolve(m.miniatura!).toString(),
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                Positioned(
+                  left: 6,
+                  top: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: const Color(0xFFE5534B), borderRadius: BorderRadius.circular(3)),
+                    child: Text(m.tipo.toUpperCase(),
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Top10Card extends ConsumerWidget {
   final int position;
   final ItemBaseModel item;
   final bool naFila;
@@ -192,10 +249,49 @@ class _Top10Card extends ConsumerStatefulWidget {
   const _Top10Card({required this.position, required this.item, this.naFila = false, this.noContinuar = false});
 
   @override
-  ConsumerState<_Top10Card> createState() => _Top10CardState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    return CartaoNumerado(
+      position: position,
+      titulo: item.name,
+      onTap: () => item.navigateTo(context, ref: ref),
+      imagem: FladderImage(image: item.images?.primary ?? item.images?.thumb, fit: BoxFit.cover),
+      progresso: item.userData.progress > 0 ? (item.userData.progress / 100).clamp(0.0, 1.0).toDouble() : null,
+      tooltipFechar: naFila ? 'Tirar da fila de exibição' : 'Tirar de Continuar assistindo',
+      onFechar: naFila
+          ? () => tirarDaFila(context, ref, item)
+          : noContinuar
+              ? () => tirarDoContinuar(context, ref, item)
+              : null,
+    );
+  }
 }
 
-class _Top10CardState extends ConsumerState<_Top10Card> {
+/// Cartao no estilo Netflix: numero grande vazado + miniatura 16:9 encostada nele.
+/// Usado pelo "Continuar assistindo", pela "Fila de exibicao" e pelo "Continuar lendo".
+class CartaoNumerado extends StatefulWidget {
+  final int position;
+  final String titulo;
+  final Widget imagem;
+  final VoidCallback onTap;
+  final VoidCallback? onFechar;
+  final String tooltipFechar;
+  final double? progresso;
+  const CartaoNumerado({
+    required this.position,
+    required this.titulo,
+    required this.imagem,
+    required this.onTap,
+    this.onFechar,
+    this.tooltipFechar = 'Tirar',
+    this.progresso,
+    super.key,
+  });
+
+  @override
+  State<CartaoNumerado> createState() => _CartaoNumeradoState();
+}
+
+class _CartaoNumeradoState extends State<CartaoNumerado> {
   bool hover = false;
 
   TextStyle _numStyle(Paint p) => TextStyle(
@@ -228,7 +324,7 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
       onEnter: (_) => setState(() => hover = true),
       onExit: (_) => setState(() => hover = false),
       child: GestureDetector(
-        onTap: () => widget.item.navigateTo(context, ref: ref),
+        onTap: widget.onTap,
         child: SizedBox(
           width: numW - sobreposicao + thumbW + 44, // 44 = espaco ate o proximo numero
           height: 170,
@@ -262,83 +358,74 @@ class _Top10CardState extends ConsumerState<_Top10Card> {
               Positioned(
                 left: numW - sobreposicao,
                 bottom: 4,
-                child: AnimatedScale(
-                  scale: 1.0,
-                  duration: const Duration(milliseconds: 180),
-                  child: Container(
-                    width: thumbW,
-                    height: thumbH,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
-                      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10, offset: Offset(-4, 0))],
-                    ),
-                    foregroundDecoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: cs.primary.withValues(alpha: hover ? 1 : 0), width: 2),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Container(color: cs.surfaceContainerHigh),
-                          FladderImage(
-                            image: widget.item.images?.primary ?? widget.item.images?.thumb,
-                            fit: BoxFit.cover,
+                child: Container(
+                  width: thumbW,
+                  height: thumbH,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10, offset: Offset(-4, 0))],
+                  ),
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: cs.primary.withValues(alpha: hover ? 1 : 0), width: 2),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Container(color: cs.surfaceContainerHigh),
+                        widget.imagem,
+                        Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.fromLTRB(8, 18, 8, 6),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.transparent, Colors.black87],
+                              ),
+                            ),
+                            child: Text(
+                              widget.titulo,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+                            ),
                           ),
+                        ),
+                        if (widget.onFechar != null)
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: AnimatedOpacity(
+                              opacity: hover ? 1 : 0,
+                              duration: const Duration(milliseconds: 150),
+                              child: Material(
+                                color: Colors.black.withValues(alpha: 0.7),
+                                shape: const CircleBorder(),
+                                child: IconButton(
+                                  tooltip: widget.tooltipFechar,
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white),
+                                  onPressed: widget.onFechar,
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (widget.progresso != null)
                           Align(
-                            alignment: Alignment.bottomLeft,
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.fromLTRB(8, 18, 8, 6),
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [Colors.transparent, Colors.black87],
-                                ),
-                              ),
-                              child: Text(
-                                widget.item.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
-                              ),
+                            alignment: Alignment.bottomCenter,
+                            child: LinearProgressIndicator(
+                              value: widget.progresso,
+                              minHeight: 3,
+                              color: cs.primary,
+                              backgroundColor: Colors.black54,
                             ),
                           ),
-                          if (widget.naFila || widget.noContinuar)
-                            Positioned(
-                              top: 4,
-                              right: 4,
-                              child: AnimatedOpacity(
-                                opacity: hover ? 1 : 0,
-                                duration: const Duration(milliseconds: 150),
-                                child: Material(
-                                  color: Colors.black.withValues(alpha: 0.7),
-                                  shape: const CircleBorder(),
-                                  child: IconButton(
-                                    tooltip: widget.naFila ? 'Tirar da fila de exibição' : 'Tirar de Continuar assistindo',
-                                    visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white),
-                                    onPressed: () => widget.naFila
-                                        ? tirarDaFila(context, ref, widget.item)
-                                        : tirarDoContinuar(context, ref, widget.item),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          if (widget.item.userData.progress > 0)
-                            Align(
-                              alignment: Alignment.bottomCenter,
-                              child: LinearProgressIndicator(
-                                value: (widget.item.userData.progress / 100).clamp(0.0, 1.0).toDouble(),
-                                minHeight: 3,
-                                color: cs.primary,
-                                backgroundColor: Colors.black54,
-                              ),
-                            ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ),

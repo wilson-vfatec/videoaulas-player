@@ -79,6 +79,10 @@ class SideNavigationButtons extends ConsumerWidget {
               : null,
         );
 
+    // videoaulas.online: com o menu aberto, o item Favoritos fica abaixo da busca das videoaulas
+    final idxFavoritos = destinations.indexWhere((d) => d.route?.routeName == FavouritesRoute.name);
+    final favoritosNaBusca = largeBar && useOverflow && shouldExpand && idxFavoritos >= 0 && !musicDashboard;
+
     final List<Widget> navItems = [
       if (filters.isNotEmpty)
         LabelDivider(
@@ -138,7 +142,9 @@ class SideNavigationButtons extends ConsumerWidget {
       mainAxisAlignment: !largeBar ? MainAxisAlignment.center : MainAxisAlignment.start,
       children: [
         ...destinations.mapIndexed(
-          (index, destination) => CustomTooltip(
+          (index, destination) => favoritosNaBusca && index == idxFavoritos
+              ? const SizedBox.shrink()
+              : CustomTooltip(
             tooltipContent: expandedSideBar
                 ? null
                 : Card(
@@ -164,7 +170,16 @@ class SideNavigationButtons extends ConsumerWidget {
           if (useOverflow && shouldExpand) ...[
             // videoaulas.online: "Videoaulas" fixo + busca; so a lista de colecoes rola
             if (cabecalhoVideoaulas != null) cabecalhoVideoaulas,
-            Expanded(child: _ScrollableNavItems(children: navItems, comBusca: true)),
+            Expanded(
+              child: _ScrollableNavItems(
+                children: navItems,
+                comBusca: true,
+                // videoaulas.online: "Favoritos" (aulas marcadas com o coracao) logo abaixo da busca
+                abaixoDaBusca: favoritosNaBusca
+                    ? destinations[idxFavoritos].toNavigationButton(currentIndex == idxFavoritos, true, shouldExpand)
+                    : null,
+              ),
+            ),
           ]
           else if (useOverflow)
             Flexible(
@@ -303,7 +318,8 @@ class SideNavigationButtons extends ConsumerWidget {
 class _ScrollableNavItems extends StatefulWidget {
   final List<Widget> children;
   final bool comBusca;
-  const _ScrollableNavItems({required this.children, this.comBusca = false});
+  final Widget? abaixoDaBusca;
+  const _ScrollableNavItems({required this.children, this.comBusca = false, this.abaixoDaBusca});
 
   @override
   State<_ScrollableNavItems> createState() => _ScrollableNavItemsState();
@@ -359,6 +375,7 @@ class _ScrollableNavItemsState extends State<_ScrollableNavItems> {
             },
           ),
         ),
+        if (widget.abaixoDaBusca != null) Padding(padding: const EdgeInsets.only(right: 10), child: widget.abaixoDaBusca),
         Expanded(child: lista),
       ],
     );

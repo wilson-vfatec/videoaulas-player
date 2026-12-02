@@ -26,6 +26,9 @@ class Material_ {
         miniatura = j['miniatura'],
         tamanho = (j['tamanho'] ?? 0) as int;
 
+  /// caminho do arquivo no NAS (o link assinado muda a cada 6 h; o caminho nao)
+  String get rel => url.split('/').skip(5).join('/');
+
   String get tamanhoTxt {
     if (tamanho > 1024 * 1024) return '${(tamanho / 1024 / 1024).toStringAsFixed(1)} MB';
     return '${(tamanho / 1024).ceil()} KB';
@@ -40,7 +43,38 @@ Future<Map<String, List<Material_>>> _buscar(Ref ref, String caminho) async {
   return g.map((k, v) => MapEntry(k, (v as List).map((e) => Material_.fromJson(e)).toList()));
 }
 
-final materiaisDoItemProvider = FutureProvider.autoDispose.family<Map<String, List<Material_>>, String>(
+/// PDFs lidos por ultimo ("Continuar lendo") e favoritos do usuario logado (guardados na VPS).
+class MeusMateriais {
+  final List<Material_> lidos, favoritos;
+  const MeusMateriais(this.lidos, this.favoritos);
+  static const vazio = MeusMateriais([], []);
+  bool favorito(Material_ m) => favoritos.any((f) => f.rel == m.rel);
+  factory MeusMateriais.fromJson(Map<String, dynamic> j) => MeusMateriais(
+        ((j['lidos'] as List?) ?? []).map((e) => Material_.fromJson(e)).toList(),
+        ((j['favoritos'] as List?) ?? []).map((e) => Material_.fromJson(e)).toList(),
+      );
+}
+
+final meusMateriaisProvider = FutureProvider<MeusMateriais>((ref) async {
+  final token = ref.watch(userProvider)?.credentials.token ?? '';
+  if (token.isEmpty) return MeusMateriais.vazio;
+  final r = await http.get(Uri.base.resolve('mat/api/meus'), headers: {'Authorization': 'MediaBrowser Token="$token"'});
+  if (r.statusCode != 200) return MeusMateriais.vazio;
+  return MeusMateriais.fromJson(jsonDecode(utf8.decode(r.bodyBytes)));
+});
+
+/// acao: lido | tirar_lido | favoritar | desfavoritar
+Future<void> meusMateriaisAcao(WidgetRef ref, String acao, Material_ m) async {
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  try {
+    await http.post(Uri.base.resolve('mat/api/meus'),
+        headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+        body: jsonEncode({'acao': acao, 'url': m.url}));
+  } catch (_) {}
+  ref.invalidate(meusMateriaisProvider);
+}
+
+final materiaisDoItemProvider =FutureProvider.autoDispose.family<Map<String, List<Material_>>, String>(
     (ref, itemId) => _buscar(ref, 'mat/api/item/$itemId'));
 
 final gruposMateriaisProvider = FutureProvider.autoDispose.family<Map<String, List<Material_>>, String>(
@@ -66,26 +100,27 @@ Color _cor(String tipo) => switch (tipo) {
     };
 
 /// Cartao de um material: miniatura da 1a pagina (PDF) ou icone do tipo.
-class MaterialCard extends StatefulWidget {
+class MaterialCard extends ConsumerStatefulWidget {
   final Material_ m;
   final double largura;
   const MaterialCard(this.m, {this.largura = 170, super.key});
   @override
-  State<MaterialCard> createState() => _MaterialCardState();
+  ConsumerState<MaterialCard> createState() => _MaterialCardState();
 }
 
-class _MaterialCardState extends State<MaterialCard> {
+class _MaterialCardState extends ConsumerState<MaterialCard> {
   bool hover = false;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final m = widget.m;
+    final fav = (ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio).favorito(m);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => hover = true),
       onExit: (_) => setState(() => hover = false),
       child: GestureDetector(
-        onTap: () => abrirMaterial(m, context),
+        onTap: () => abrirMaterial(m, context, ref),
         child: SizedBox(
           width: widget.largura,
           child: Column(
@@ -118,6 +153,26 @@ class _MaterialCardState extends State<MaterialCard> {
                           decoration: BoxDecoration(color: _cor(m.tipo), borderRadius: BorderRadius.circular(3)),
                           child: Text(m.tipo.toUpperCase(),
                               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
+                        ),
+                      ),
+                      // favorito: coracao no canto de baixo (sempre visivel quando marcado)
+                      Positioned(
+                        right: 4,
+                        bottom: 4,
+                        child: AnimatedOpacity(
+                          opacity: fav || hover ? 1 : 0,
+                          duration: const Duration(milliseconds: 150),
+                          child: Material(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              tooltip: fav ? 'Tirar dos favoritos' : 'Adicionar aos favoritos',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(fav ? Icons.favorite : Icons.favorite_border,
+                                  size: 18, color: fav ? cs.primary : Colors.white),
+                              onPressed: () => meusMateriaisAcao(ref, fav ? 'desfavoritar' : 'favoritar', m),
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -265,6 +320,7 @@ Future<void> _adicionarAoTema(BuildContext context, WidgetRef ref, Material_ m) 
 
 class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
   static const raizes = ['OAB', 'Nata', 'Meus PDFs', 'Contabilidade', 'Direito Tributário', 'Legislação Tributária'];
+  static const _favoritos = '__favoritos__';
   String raiz = 'OAB';
   String filtro = '';
 
@@ -276,7 +332,11 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
     final cs = Theme.of(context).colorScheme;
     final admin = ref.watch(userProvider)?.policy?.isAdministrator == true;
     final temas = ref.watch(temasProvider).value ?? [];
-    final dados = ref.watch(avulsosProvider(raiz));
+    final verFavoritos = raiz == _favoritos;
+    final meus = ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio;
+    final dados = verFavoritos
+        ? AsyncValue<Map<String, List<Material_>>>.data({'Favoritos': meus.favoritos})
+        : ref.watch(avulsosProvider(raiz));
 
     Widget cartao(Material_ m, {Tema? tema}) => Stack(
           children: [
@@ -385,9 +445,17 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: raizes
-              .map((r) => ChoiceChip(label: Text(r), selected: r == raiz, onSelected: (_) => setState(() => raiz = r)))
-              .toList(),
+          children: [
+            ChoiceChip(
+              avatar: Icon(verFavoritos ? Icons.favorite : Icons.favorite_border, size: 16, color: cs.primary),
+              showCheckmark: false,
+              label: Text('Favoritos (${meus.favoritos.length})'),
+              selected: verFavoritos,
+              onSelected: (_) => setState(() => raiz = _favoritos),
+            ),
+            ...raizes.map(
+                (r) => ChoiceChip(label: Text(r), selected: r == raiz, onSelected: (_) => setState(() => raiz = r))),
+          ],
         ),
         const SizedBox(height: 20),
         dados.when(
@@ -396,7 +464,11 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
           data: (g) {
             final grupos = g.map((k, v) => MapEntry(k, v.where((m) => _passa(m, k)).toList()))
               ..removeWhere((k, v) => v.isEmpty);
-            if (grupos.isEmpty) return const Text('Nenhum material avulso nesta pasta.');
+            if (grupos.isEmpty) {
+              return Text(verFavoritos
+                  ? 'Nenhum favorito ainda. Clique no coração ♡ de qualquer PDF para guardar aqui.'
+                  : 'Nenhum material avulso nesta pasta.');
+            }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: grupos.entries
@@ -438,8 +510,10 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
 }
 
 /// Leitor integrado: o PDF abre numa janela dentro do portal (visualizador do navegador num iframe).
-void abrirMaterial(Material_ m, [BuildContext? context]) {
+void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref]) {
   final url = Uri.base.resolve(m.url).toString();
+  // registra para o "Continuar lendo" do dashboard
+  if (ref != null && m.tipo == 'pdf') meusMateriaisAcao(ref, 'lido', m);
   if (context == null || m.tipo != 'pdf') {
     ul.launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
     return;
