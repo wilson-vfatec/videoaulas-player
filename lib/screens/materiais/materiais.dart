@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 // videoaulas.online: MATERIAIS (PDF, PPT, planilhas, Word, ZIP) guardados nas pastas do NAS.
 // Servidos pelo servico /mat/ da VPS (videoaulas-materiais.py), so para quem esta logado.
 import 'dart:async';
@@ -903,6 +904,10 @@ List<Widget> menuAgrupado(
   String secao,
   List<(String, Widget)> itens, {
   Set<String> selecionados = const {},
+  // videoaulas.online: PDFs ligados ("g:<grupo>" ou chave do item) -> folhas "PDF" ja montadas
+  Map<String, List<Widget>> pdfs = const {},
+  // item ligado a PDFs: (nome da pasta, widget do item rotulado "Videoaulas")
+  Map<String, (String, Widget)> pastaItem = const {},
 }) {
   final grupos = ref.watch(menuGruposProvider).value?[secao] ?? const <GrupoMenu>[];
   if (grupos.isEmpty) return itens.map((e) => e.$2).toList();
@@ -933,9 +938,36 @@ List<Widget> menuAgrupado(
     }
   }
 
+  // pasta montada pelo app (Videoaulas / curso com PDF): sem ⋯ de grupo
+  Widget pastaSintetica(String caminho, String nome, List<Widget> filhos) {
+    final k = 'g_${secao}_$caminho';
+    final rec = ref.watch(menuRecolhidoProvider(k));
+    return _ArvoreGrupo(
+      secao: secao,
+      caminho: caminho,
+      nome: nome,
+      recolhido: rec,
+      destaque: false,
+      acoes: false,
+      aoAlternar: () => alternarMenuRecolhido(ref, k),
+      filhos: rec ? const [] : filhos,
+    );
+  }
+
+  Widget item(String pai, String c) {
+    final p = pdfs[c], pi = pastaItem[c];
+    if (p == null || p.isEmpty || pi == null) return porChave[c]!;
+    return pastaSintetica('$pai/#$c', pi.$1, [pi.$2, ...p]);
+  }
+
   Widget desenhar(_NoGrupo n) {
     final k = 'g_${secao}_${n.caminho}';
     final rec = ref.watch(menuRecolhidoProvider(k));
+    final normais = [
+      ...n.filhos.where(mostra).map(desenhar),
+      ...n.itens.map((c) => item(n.caminho, c)),
+    ];
+    final p = pdfs['g:${n.caminho}'];
     return _ArvoreGrupo(
       secao: secao,
       caminho: n.caminho,
@@ -945,16 +977,15 @@ List<Widget> menuAgrupado(
       aoAlternar: () => alternarMenuRecolhido(ref, k),
       filhos: rec
           ? const []
-          : [
-              ...n.filhos.where(mostra).map(desenhar),
-              ...n.itens.map((c) => porChave[c]!),
-            ],
+          : p == null || p.isEmpty
+              ? normais
+              : [pastaSintetica('${n.caminho}/#videos', 'Videoaulas', normais), ...p],
     );
   }
 
   return [
     ...raiz.filhos.where(mostra).map(desenhar),
-    ...itens.where((e) => !usados.contains(e.$1)).map((e) => e.$2),
+    ...itens.where((e) => !usados.contains(e.$1)).map((e) => item('', e.$1)),
   ];
 }
 
@@ -963,10 +994,12 @@ List<Widget> menuAgrupado(
 class _ArvoreGrupo extends ConsumerStatefulWidget {
   final String secao, caminho, nome;
   final bool recolhido, destaque;
+  final bool acoes; // false = pasta montada pelo app (sem renomear/excluir)
   final VoidCallback aoAlternar;
   final List<Widget> filhos;
   const _ArvoreGrupo(
-      {required this.secao,
+      {this.acoes = true,
+      required this.secao,
       required this.caminho,
       required this.nome,
       required this.recolhido,
@@ -1006,7 +1039,7 @@ class _ArvoreGrupoState extends ConsumerState<_ArvoreGrupo> {
                   child: TextoComDica(widget.nome,
                       style: TextStyle(fontWeight: FontWeight.w600, color: cor, fontSize: 14)),
                 ),
-                if (admin && sobre)
+                if (admin && sobre && widget.acoes)
                   SizedBox(
                     height: 20,
                     child: PopupMenuButton<String>(
@@ -1017,18 +1050,24 @@ class _ArvoreGrupoState extends ConsumerState<_ArvoreGrupo> {
                       icon: const Icon(Icons.more_vert),
                       onSelected: (v) => switch (v) {
                         'sub' => novoSubgrupo(context, ref, widget.secao, widget.caminho),
+                        'pdf' => ligarPdfs(context, ref, chave: 'g:${widget.caminho}', nome: widget.nome),
                         'ren' => renomearGrupo(context, ref, widget.secao, widget.caminho),
                         _ => excluirGrupo(context, ref, widget.secao, widget.caminho),
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
+                      itemBuilder: (_) => [
+                        if (widget.secao == 'videoaulas')
+                          const PopupMenuItem(
+                              value: 'pdf',
+                              child: ListTile(
+                                  dense: true, leading: Icon(Icons.picture_as_pdf_outlined), title: Text('PDFs ligados…'))),
+                        const PopupMenuItem(
                             value: 'sub',
                             child: ListTile(
                                 dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Novo subgrupo…'))),
-                        PopupMenuItem(
+                        const PopupMenuItem(
                             value: 'ren',
                             child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Renomear'))),
-                        PopupMenuItem(
+                        const PopupMenuItem(
                             value: 'exc',
                             child: ListTile(dense: true, leading: Icon(Icons.delete_outline), title: Text('Excluir'))),
                       ],
@@ -1083,6 +1122,78 @@ Future<List<GrupoMenu>> _gruposAtuais(WidgetRef ref, String secao) async =>
         .toList();
 
 String _limparCaminho(String t) => t.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).join('/');
+
+/// videoaulas.online: PDFs ligados a um grupo ("g:<caminho>") ou a uma biblioteca de videoaulas (id).
+/// Chave -> pastas das colecoes da Biblioteca (secao "vinculos" do menu-grupos).
+Map<String, List<String>> vinculosPdf(WidgetRef ref) => {
+      for (final g in ref.watch(menuGruposProvider).value?['vinculos'] ?? const <GrupoMenu>[]) g.nome: g.itens,
+    };
+
+/// "⋯" do grupo/videoaula: escolher as colecoes de PDF que ficam dentro dela no menu
+/// (saem da secao Biblioteca do menu; continuam na tela da Biblioteca).
+Future<void> ligarPdfs(BuildContext context, WidgetRef ref, {required String chave, required String nome}) async {
+  final cols = await ref.read(raizesProvider.future);
+  final atuais = await _gruposAtuais(ref, 'vinculos');
+  final outros = {for (final g in atuais) if (g.nome != chave) ...g.itens};
+  final marcadas = {...?atuais.firstWhereOrNull((g) => g.nome == chave)?.itens};
+  if (!context.mounted) return;
+  var filtro = '';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => StatefulBuilder(
+      builder: (d, set) {
+        final lista = cols
+            .where((r) => filtro.isEmpty || _semAcento('${r.nome} ${r.pasta}').contains(_semAcento(filtro)))
+            .toList();
+        return AlertDialog(
+          title: Text('PDFs de "$nome"'),
+          content: SizedBox(
+            width: 480,
+            height: 420,
+            child: Column(children: [
+              TextField(
+                autofocus: true,
+                decoration: const InputDecoration(
+                    hintText: 'Pesquisar coleção…', prefixIcon: Icon(Icons.search, size: 18), isDense: true),
+                onChanged: (v) => set(() => filtro = v.trim()),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ListView(children: [
+                  for (final r in lista)
+                    CheckboxListTile(
+                      dense: true,
+                      value: marcadas.contains(r.pasta),
+                      title: Text(r.nome),
+                      subtitle: Text(outros.contains(r.pasta) ? '${r.pasta} · já ligada a outra videoaula' : r.pasta,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onChanged: (v) => set(() => v == true ? marcadas.add(r.pasta) : marcadas.remove(r.pasta)),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 6),
+              Text('As coleções marcadas aparecem como "PDF" dentro desta videoaula no menu.',
+                  style: TextStyle(fontSize: 12, color: Theme.of(d).colorScheme.onSurfaceVariant)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Gravar')),
+          ],
+        );
+      },
+    ),
+  );
+  if (ok != true) return;
+  // uma colecao fica ligada a uma videoaula so: sai das outras
+  final lista = [
+    for (final g in atuais)
+      if (g.nome != chave) GrupoMenu(g.nome, g.itens.where((p) => !marcadas.contains(p)).toList()),
+    if (marcadas.isNotEmpty) GrupoMenu(chave, [for (final r in cols) if (marcadas.contains(r.pasta)) r.pasta]),
+  ].where((g) => g.itens.isNotEmpty).toList();
+  final erro = await _gravarGrupos(ref, 'vinculos', lista);
+  if (context.mounted) _aviso(context, erro ?? (marcadas.isEmpty ? 'PDFs desligados de "$nome".' : 'PDFs de "$nome" gravados.'));
+}
 
 /// "⋯" do grupo no menu: criar um subgrupo dentro dele (entra depois dos subgrupos que ja existem).
 Future<void> novoSubgrupo(BuildContext context, WidgetRef ref, String secao, String caminho) async {

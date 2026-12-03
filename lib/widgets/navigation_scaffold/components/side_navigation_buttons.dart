@@ -115,7 +115,7 @@ class SideNavigationButtons extends ConsumerWidget {
     final colecoes = ref.watch(raizesProvider).value ?? const <RaizBib>[]; // sem a lista antiga fixa enquanto carrega
     final adminBib = ref.watch(userProvider)?.policy?.isAdministrator == true;
     Widget subitemBiblioteca(String raiz, String rotulo, IconData icone, IconData iconeSel,
-        {double recuo = 14, bool colecao = false}) {
+        {double recuo = 14, bool colecao = false, String? nomeColecao}) {
       final sel = currentIndex == idxBiblioteca && raizBiblioteca == raiz && !buscandoBiblioteca;
       return Padding(
         padding: EdgeInsets.only(left: recuo),
@@ -127,15 +127,44 @@ class SideNavigationButtons extends ConsumerWidget {
           icon: Icon(icone, size: 20),
           selectedIcon: Icon(iconeSel, size: 20),
           // videoaulas.online: "⋯" da colecao (renomear, mudar de grupo, excluir) - so administrador
-          trailing: colecao && adminBib ? acoesColecao(context, ref, RaizBib(raiz, rotulo)) : const [],
+          trailing: colecao && adminBib ? acoesColecao(context, ref, RaizBib(raiz, nomeColecao ?? rotulo)) : const [],
           onPressed: () {
             ref.read(bibliotecaRaizProvider.notifier).state = raiz;
             ref.read(bibliotecaBuscaProvider.notifier).state = ''; // abrir uma colecao sai da pesquisa
-            if (currentIndex != idxBiblioteca) destinations[idxBiblioteca].action?.call();
+            if (idxBiblioteca >= 0 && currentIndex != idxBiblioteca) destinations[idxBiblioteca].action?.call();
           },
         ),
       );
     }
+
+    // videoaulas.online: colecoes de PDF ligadas a videoaulas ficam dentro delas ("PDF") e saem da Biblioteca do menu
+    final vinculos = vinculosPdf(ref);
+    final colPorPasta = {for (final r in colecoes) r.pasta: r};
+    final pastasLigadas = {for (final l in vinculos.values) ...l};
+    final pdfsLigados = <String, List<Widget>>{
+      for (final e in vinculos.entries)
+        e.key: [
+          for (final p in e.value.where(colPorPasta.containsKey))
+            subitemBiblioteca(p, e.value.length == 1 ? 'PDF' : 'PDF · ${colPorPasta[p]!.nome}',
+                Icons.picture_as_pdf_outlined, Icons.picture_as_pdf,
+                recuo: 0, colecao: true, nomeColecao: colPorPasta[p]!.nome),
+        ],
+    };
+    final pastaItemLigado = <String, (String, Widget)>{
+      for (final v in views)
+        if (pdfsLigados[v.id]?.isNotEmpty == true)
+          v.id: (
+            v.name,
+            ViewNavigationItem(
+              view: v,
+              rotulo: 'Videoaulas',
+              expandedSideBar: expandedSideBar,
+              usePostersForLibrary: usePostersForLibrary,
+              shouldExpand: shouldExpand,
+              toolTipPosition: tooltipPosition,
+            ),
+          ),
+    };
 
     final itensVideoaulas = views
         .where((v) => v != viewPlaylists)
@@ -185,7 +214,8 @@ class SideNavigationButtons extends ConsumerWidget {
         )
       ] else ...[
         ...(shouldExpand && useOverflow
-            ? menuAgrupado(ref, 'videoaulas', itensVideoaulas.map((w) => (w.view.id, w as Widget)).toList())
+            ? menuAgrupado(ref, 'videoaulas', itensVideoaulas.map((w) => (w.view.id, w as Widget)).toList(),
+                pdfs: pdfsLigados, pastaItem: pastaItemLigado)
             : itensVideoaulas)
       ]
     ];
@@ -252,6 +282,7 @@ class SideNavigationButtons extends ConsumerWidget {
                         ref,
                         'biblioteca',
                         colecoes
+                            .where((r) => !pastasLigadas.contains(r.pasta))
                             .map((r) => (
                                   r.pasta,
                                   subitemBiblioteca(r.pasta, r.nome, Icons.folder_outlined, Icons.folder, recuo: 0, colecao: true)

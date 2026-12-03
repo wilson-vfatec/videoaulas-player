@@ -1,4 +1,3 @@
-import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:auto_route/auto_route.dart';
 // videoaulas.online: aba "Recomendado" da biblioteca, no estilo do Plex.
 // Fileiras de miniaturas 16:9: Continuar assistindo, Adicionado recentemente, Videos nao assistidos.
@@ -320,63 +319,6 @@ final ultimaAulaProvider = FutureProvider.autoDispose.family<OndeParou?, String>
     return null;
   }
 });
-
-/// videoaulas.online: as 10 aulas do curso assistidas por ultimo (mais recente primeiro).
-final exibidosPorUltimoProvider = FutureProvider.autoDispose.family<List<ItemBaseModel>, String>((ref, parentId) async {
-  // recarrega quando o player fecha (o "continuar" do dashboard e atualizado nessa hora)
-  ref.watch(dashboardProvider.select((s) => s.resumeVideo));
-  try {
-    final api = ref.read(jellyApiProvider);
-    final r = await api.api.usersUserIdItemsGet(
-      userId: api.account?.id,
-      parentId: parentId,
-      recursive: true,
-      includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
-      sortBy: [ItemSortBy.dateplayed],
-      sortOrder: [SortOrder.descending],
-      limit: 20,
-      enableUserData: true,
-      enableImageTypes: [ImageType.primary, ImageType.thumb],
-      imageTypeLimit: 1,
-    );
-    return (r.body?.items ?? [])
-        .map((e) => ItemBaseModel.fromBaseDto(e, ref))
-        .where((e) => e.userData.lastPlayed != null)
-        .take(10)
-        .toList();
-  } catch (_) {
-    return [];
-  }
-});
-
-class ExibidosPorUltimoRow extends ConsumerWidget {
-  final String parentId;
-  const ExibidosPorUltimoRow({required this.parentId, super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final itens = ref.watch(exibidosPorUltimoProvider(parentId)).value ?? const <ItemBaseModel>[];
-    if (itens.isEmpty) return const SizedBox.shrink();
-    final start = AdaptiveLayout.of(context).sideBarWidth + 24;
-    return LayoutBuilder(builder: (context, c) {
-      // mesma largura de cartao das fileiras do curso (numero inteiro de cartoes por tela)
-      const gap = 8.0;
-      final avail = c.maxWidth - start - 24;
-      final cols = ((avail + gap) / (300 + gap)).floor().clamp(2, 8);
-      final cardW = (avail - gap * (cols - 1)) / cols;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 24),
-        child: HorizontalList<ItemBaseModel>(
-          label: 'Exibidos por último',
-          items: itens,
-          height: cardW * 9 / 16 + 52,
-          contentPadding: EdgeInsetsDirectional.only(start: start, end: 24).resolve(Directionality.of(context)),
-          itemBuilder: (context, i) => _PlexCard(item: itens[i], width: cardW),
-        ),
-      );
-    });
-  }
-}
 
 class UltimaAulaBanner extends ConsumerWidget {
   final String parentId;

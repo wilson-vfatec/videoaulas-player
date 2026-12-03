@@ -362,7 +362,9 @@ class ViewNavigationItem extends ConsumerWidget {
   final bool usePostersForLibrary;
   final bool shouldExpand;
   final TooltipPosition toolTipPosition;
+  final String? rotulo; // videoaulas.online: texto no menu (ex.: "Videoaulas" dentro da pasta do curso com PDF)
   const ViewNavigationItem({
+    this.rotulo,
     required this.view,
     required this.expandedSideBar,
     required this.usePostersForLibrary,
@@ -396,6 +398,11 @@ class ViewNavigationItem extends ConsumerWidget {
           action: () => mudarDeGrupo(context, ref, secao: 'videoaulas', chave: view.id, nome: view.name),
         ),
         ItemActionButton(
+          label: const Text('PDFs ligados…'),
+          icon: const Icon(Icons.picture_as_pdf_outlined),
+          action: () => ligarPdfs(context, ref, chave: view.id, nome: view.name),
+        ),
+        ItemActionButton(
           label: const Text('Excluir'),
           icon: const Icon(IconsaxPlusLinear.trash),
           action: () => _excluirBiblioteca(context, ref, view),
@@ -419,7 +426,7 @@ class ViewNavigationItem extends ConsumerWidget {
               ),
             ),
       position: toolTipPosition,
-      child: view.toNavigationButton(
+      child: (rotulo != null ? view.copyWith(name: rotulo) : view).toNavigationButton(
         selected,
         true,
         shouldExpand,
