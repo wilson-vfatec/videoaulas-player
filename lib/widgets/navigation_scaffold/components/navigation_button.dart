@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:fladder/widgets/shared/texto_com_dica.dart';
 
 class NavigationButton extends ConsumerStatefulWidget {
   final String? label;
@@ -138,12 +139,8 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                                         crossAxisAlignment: CrossAxisAlignment.center,
                                         children: [
                                           Flexible(
-                                            child: Text(
-                                              widget.label!,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              softWrap: false,
-                                            ),
+                                            // videoaulas.online: nome cortado mostra o nome completo ao passar o mouse
+                                            child: TextoComDica(widget.label!),
                                           ),
                                           if (widget.badge != null) widget.badge!,
                                         ],

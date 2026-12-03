@@ -17,6 +17,7 @@ import 'dart:ui_web' as ui_web;
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/widgets/shared/texto_com_dica.dart';
 
 class Material_ {
   final String nome, arquivo, tipo, url;
@@ -896,10 +897,7 @@ class _ArvoreGrupo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Tooltip(
-          message: recolhido ? 'Abrir $nome' : 'Fechar $nome',
-          waitDuration: const Duration(milliseconds: 600),
-          child: InkWell(
+        InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: aoAlternar,
             child: Padding(
@@ -910,13 +908,10 @@ class _ArvoreGrupo extends StatelessWidget {
                 Icon(recolhido ? Icons.folder_outlined : Icons.folder_open_outlined, size: 20, color: cor),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(nome,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w600, color: cor, fontSize: 14)),
+                  child: TextoComDica(nome, style: TextStyle(fontWeight: FontWeight.w600, color: cor, fontSize: 14)),
                 ),
               ]),
             ),
-          ),
         ),
         if (filhos.isNotEmpty)
           Padding(
@@ -1502,7 +1497,16 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final admin = ref.watch(userProvider)?.policy?.isAdministrator == true;
-    final raiz = ref.watch(bibliotecaRaizProvider);
+    final listaRaizes = ref.watch(raizesProvider).value;
+    var raiz = ref.watch(bibliotecaRaizProvider);
+    // colecao que saiu da Biblioteca (ou o padrao antigo 'OAB'): abre a primeira da lista
+    if (listaRaizes != null &&
+        listaRaizes.isNotEmpty &&
+        raiz != _favoritos &&
+        raiz != _excluidos &&
+        !listaRaizes.any((r) => r.pasta == raiz)) {
+      raiz = listaRaizes.first.pasta;
+    }
     final buscaTexto = ref.watch(bibliotecaBuscaProvider);
     // pesquisa feita pela caixa do menu lateral: mostra o texto aqui tambem
     ref.listen(bibliotecaBuscaProvider, (_, v) {
@@ -1510,7 +1514,7 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
         _campo.text = v;
       }
     });
-    final raizes = ref.watch(raizesProvider).value ?? bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
+    final raizes = listaRaizes ?? bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
     final nomeRaiz = raizes.firstWhere((r) => r.pasta == raiz, orElse: () => RaizBib(raiz, raiz)).nome;
     final temas = ref.watch(temasProvider).value ?? [];
     final verFavoritos = raiz == _favoritos;
