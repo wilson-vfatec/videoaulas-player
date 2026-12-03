@@ -7,7 +7,10 @@ import 'package:fladder/widgets/shared/custom_tooltip.dart';
 class TextoComDica extends StatelessWidget {
   final String texto;
   final TextStyle? style;
-  const TextoComDica(this.texto, {this.style, super.key});
+
+  /// distancia do fim do texto ate a borda direita do item do menu (o "⋯" fica nesse espaco)
+  final double distancia;
+  const TextoComDica(this.texto, {this.style, this.distancia = 54, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +29,7 @@ class TextoComDica extends StatelessWidget {
       if (!cortado) return t;
       return CustomTooltip(
         position: TooltipPosition.right,
-        offset: 14,
+        offset: distancia,
         showDelay: const Duration(milliseconds: 350),
         tooltipContent: Container(
           constraints: const BoxConstraints(maxWidth: 300),
