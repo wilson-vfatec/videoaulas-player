@@ -66,7 +66,7 @@ class SideNavigationButtons extends ConsumerWidget {
           recolhido: ref.watch(menuRecolhidoProvider('videoaulas')),
           aoAlternar: () => alternarMenuRecolhido(ref, 'videoaulas'),
           // videoaulas.online: "..." para criar biblioteca a partir de uma pasta do NAS
-          action: ref.read(userProvider)?.policy?.isAdministrator == true
+          action: ref.watch(userProvider)?.policy?.isAdministrator == true
               ? PopupMenuButton<String>(
                   tooltip: 'Opções',
                   icon: const Icon(Icons.more_horiz, size: 18),

@@ -380,7 +380,8 @@ class ViewNavigationItem extends ConsumerWidget {
         action: () => showRefreshPopup(context, view.id, view.name),
       ),
       // videoaulas.online: renomear e excluir biblioteca (so administrador)
-      if (ref.read(userProvider)?.policy?.isAdministrator == true) ...[
+      // watch: o usuario pode chegar depois da 1a montagem do menu (recarga da pagina)
+      if (ref.watch(userProvider)?.policy?.isAdministrator == true) ...[
         ItemActionButton(
           label: const Text('Renomear'),
           icon: const Icon(IconsaxPlusLinear.edit_2),
