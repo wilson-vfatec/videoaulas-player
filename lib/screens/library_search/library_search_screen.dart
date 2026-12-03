@@ -10,6 +10,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/models/boxset_model.dart';
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/playlist_model.dart';
 import 'package:fladder/models/library_filter_model.dart';
@@ -159,6 +160,12 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
     final showPlexRows = libraryRoot != null && plexRecommended;
     // videoaulas.online: playlist aberta no mesmo padrao das colecoes (titulo + voltar + Reproduzir tudo),
     // sem a barra de pesquisa/filtros do Fladder; remover da playlist continua no menu de cada cartao
+    // videoaulas.online: pasta de videoaulas aberta (modulo/subpasta do curso): mesmo destaque da ultima aula
+    final pastaAberta = libraryRoot == null &&
+            librarySearchResults.folderOverwrite.included.length == 1 &&
+            librarySearchResults.folderOverwrite.included.first is FolderModel
+        ? librarySearchResults.folderOverwrite.included.first
+        : null;
     final playlistAberta = librarySearchResults.folderOverwrite.included.firstOrNull is PlaylistModel
         ? librarySearchResults.folderOverwrite.included.firstOrNull as PlaylistModel
         : null;
@@ -687,6 +694,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                           ),
                         if (libraryRoot != null)
                           SliverToBoxAdapter(child: UltimaAulaBanner(parentId: libraryRoot.id)),
+                        if (pastaAberta != null)
+                          SliverToBoxAdapter(child: UltimaAulaBanner(parentId: pastaAberta.id)),
                         if (showPlexRows)
                           PlexLibraryRows(parentId: libraryRoot.id, libraryName: libraryRoot.name)
                         else ...[

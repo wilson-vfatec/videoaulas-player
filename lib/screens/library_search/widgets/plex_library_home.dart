@@ -1,3 +1,4 @@
+import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:auto_route/auto_route.dart';
 // videoaulas.online: aba "Recomendado" da biblioteca, no estilo do Plex.
 // Fileiras de miniaturas 16:9: Continuar assistindo, Adicionado recentemente, Videos nao assistidos.
@@ -277,10 +278,13 @@ class _PlexCardState extends ConsumerState<_PlexCard> {
 class OndeParou {
   final ItemBaseModel item;
   final bool proxima;
-  const OndeParou(this.item, this.proxima);
+  final bool inicio; // nada assistido ainda: sugere a primeira aula
+  const OndeParou(this.item, this.proxima, {this.inicio = false});
 }
 
 final ultimaAulaProvider = FutureProvider.autoDispose.family<OndeParou?, String>((ref, parentId) async {
+  // recarrega quando o player fecha
+  ref.watch(dashboardProvider.select((s) => s.resumeVideo));
   try {
     final api = ref.read(jellyApiProvider);
     final uid = api.account?.id;
@@ -297,7 +301,22 @@ final ultimaAulaProvider = FutureProvider.autoDispose.family<OndeParou?, String>
       imageTypeLimit: 1,
     );
     final ultimo = (r.body?.items ?? []).map((e) => ItemBaseModel.fromBaseDto(e, ref)).where((e) => e.userData.lastPlayed != null).firstOrNull;
-    if (ultimo == null) return null;
+    if (ultimo == null) {
+      // videoaulas.online: nada assistido nesta colecao - destaca a primeira aula
+      final p = await api.api.usersUserIdItemsGet(
+        userId: uid,
+        parentId: parentId,
+        recursive: true,
+        includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
+        sortBy: [ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname],
+        limit: 1,
+        enableUserData: true,
+        enableImageTypes: [ImageType.primary, ImageType.thumb],
+        imageTypeLimit: 1,
+      );
+      final primeira = (p.body?.items ?? []).map((e) => ItemBaseModel.fromBaseDto(e, ref)).firstOrNull;
+      return primeira == null ? null : OndeParou(primeira, true, inicio: true);
+    }
     if (!ultimo.userData.played) return OndeParou(ultimo, false);
     // terminou: procura a proxima aula na mesma sequencia (curso ou biblioteca)
     final pai = ultimo is EpisodeModel ? ultimo.parentId : parentId;
@@ -353,7 +372,8 @@ class UltimaAulaBanner extends ConsumerWidget {
                 children: [
                   // o botao abaixo ja diz "Continuar de onde parou": o rotulo fica so para a proxima aula
                   if (onde.proxima)
-                    Text('Próxima aula', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
+                    Text(onde.inicio ? 'Primeira aula' : 'Próxima aula',
+                        style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
                   Text(item.name, style: Theme.of(context).textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
                   if (sub != null && sub.isNotEmpty) Text(sub, style: TextStyle(color: cs.onSurfaceVariant)),
                   if (!onde.proxima && progress > 0)
@@ -365,7 +385,11 @@ class UltimaAulaBanner extends ConsumerWidget {
                   FilledButton.icon(
                     onPressed: () => item.play(context, ref),
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(onde.proxima ? 'Assistir a próxima aula' : 'Continuar de onde parou'),
+                    label: Text(onde.inicio
+                        ? 'Começar pela primeira aula'
+                        : onde.proxima
+                            ? 'Assistir a próxima aula'
+                            : 'Continuar de onde parou'),
                   ),
                 ],
               ),
