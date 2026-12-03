@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -420,7 +423,7 @@ class ViewNavigationItem extends ConsumerWidget {
         selected,
         true,
         shouldExpand,
-        () => view.navigateToView(context),
+        () => view.navigateToView(context, ref: ref),
         onSecondaryTapDown: (details) => showItemContextMenu(
           context,
           ref,
@@ -458,12 +461,20 @@ Future<void> _renomearBiblioteca(BuildContext context, WidgetRef ref, ViewModel 
     ),
   );
   if (novo == null || novo.isEmpty || novo == view.name) return;
-  final api = ref.read(jellyApiProvider);
-  final r = await api.api.libraryVirtualFoldersNamePost(name: view.name, newName: novo, refreshLibrary: false);
+  // so o nome do menu (guardado no servico /mat): renomear a pasta do Jellyfin so aparecia depois de varrer
+  // a biblioteca, e a varredura trocava o ID (a biblioteca saia do grupo)
+  var ok = false;
+  try {
+    final token = ref.read(userProvider)?.credentials.token ?? '';
+    final r = await http.post(Uri.base.resolve('mat/api/menu-nomes'),
+        headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+        body: jsonEncode({'id': view.id, 'nome': novo}));
+    ok = r.statusCode == 200;
+  } catch (_) {}
+  if (ok) ref.read(viewsProvider.notifier).definirNome(view.id, novo);
   if (context.mounted) {
-    FladderSnack.show(r.isSuccessful ? 'Biblioteca renomeada para "$novo"' : 'Não foi possível renomear', context: context);
+    FladderSnack.show(ok ? 'Renomeada para "$novo"' : 'Não foi possível renomear', context: context);
   }
-  await ref.read(viewsProvider.notifier).fetchViews();
 }
 
 Future<void> _excluirBiblioteca(BuildContext context, WidgetRef ref, ViewModel view) async {

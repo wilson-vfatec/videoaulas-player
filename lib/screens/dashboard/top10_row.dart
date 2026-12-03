@@ -1,6 +1,9 @@
 // videoaulas.online: fileiras numeradas estilo Netflix (Continuar assistindo, Fila de exibicao, Continuar lendo).
 // O ranking e calculado na VPS (videoaulas-top10.py) e publicado em /top10.json.
 
+import 'package:auto_route/auto_route.dart';
+import 'package:collection/collection.dart';
+import 'package:fladder/util/refresh_state.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,11 +96,25 @@ final Map<String, String> filaEntradas = {};
 Future<void> tirarDaFila(BuildContext context, WidgetRef ref, ItemBaseModel item) async {
   final api = ref.read(jellyApiProvider);
   final id = await ref.read(filaIdProvider.future);
-  final entrada = filaEntradas[item.id];
-  if (id == null || entrada == null) return;
+  if (id == null) return;
+  // a lista do dashboard so tem as 10 primeiras: as demais entradas sao procuradas na playlist inteira
+  var entrada = filaEntradas[item.id] ?? item.playlistId;
+  if (entrada == null) {
+    final r = await api.api.playlistsPlaylistIdItemsGet(playlistId: id, userId: api.account?.id);
+    entrada = (r.body?.items ?? []).firstWhereOrNull((e) => e.id == item.id)?.playlistItemId;
+  }
+  if (entrada == null) {
+    if (context.mounted) FladderSnack.show('Esta aula não está na fila de exibição', context: context);
+    return;
+  }
   await api.api.playlistsPlaylistIdItemsDelete(playlistId: id, entryIds: [entrada]);
+  filaEntradas.remove(item.id);
   ref.invalidate(top10Provider); // recarrega e renumera
-  if (context.mounted) FladderSnack.show('Tirado da fila: ${item.name}', context: context);
+  if (context.mounted) {
+    FladderSnack.show('Tirado da fila: ${item.name}', context: context);
+    // dentro da propria fila: a tela atualiza sem a aula
+    if (context.router.currentUrl.contains(id)) context.refreshData();
+  }
 }
 
 /// Tira do "Continuar assistindo": zera o ponto de parada da aula (so do usuario logado).

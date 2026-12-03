@@ -28,6 +28,10 @@ class FullScreenHelper implements FullScreenWrapper {
       await Future.delayed(const Duration(seconds: 1));
     } else {
       await html.document.documentElement?.requestFullscreen().toDart;
+      // videoaulas.online: deixa o video girar com o celular (o manifesto antigo prendia em retrato)
+      try {
+        await html.window.screen.orientation.lock('any').toDart;
+      } catch (_) {}
     }
     ref
         .read(mediaPlaybackProvider.notifier)

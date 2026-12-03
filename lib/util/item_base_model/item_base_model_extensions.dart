@@ -221,7 +221,10 @@ extension ItemBaseModelExtensions on ItemBaseModel {
           icon: const Icon(IconsaxPlusLinear.task_square),
           label: const Text('Adicionar à fila'),
         ),
-        if (filaEntradas.containsKey(id))
+        // na lista do dashboard ou dentro da propria fila aberta
+        if (filaEntradas.containsKey(id) ||
+            (ref.read(filaIdProvider).value != null &&
+                context.router.currentUrl.contains(ref.read(filaIdProvider).value!)))
           ItemActionButton(
             action: () => tirarDaFila(context, ref, this),
             icon: const Icon(IconsaxPlusLinear.task_square),

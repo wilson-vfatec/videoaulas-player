@@ -639,6 +639,7 @@ Widget menuColecoes(BuildContext context, WidgetRef ref) => PopupMenuButton<Stri
       onSelected: (v) {
         if (v == 'add') adicionarColecao(context, ref);
         if (v == 'ger') gerenciarColecoes(context, ref);
+        if (v == 'novo') novoSubgrupo(context, ref, 'biblioteca', '');
         if (v == 'grupos') {
           final cols = ref.read(raizesProvider).value ?? [];
           gerenciarGrupos(context, ref,
@@ -652,6 +653,9 @@ Widget menuColecoes(BuildContext context, WidgetRef ref) => PopupMenuButton<Stri
         PopupMenuItem(
             value: 'ger',
             child: ListTile(dense: true, leading: Icon(Icons.tune), title: Text('Gerenciar coleções…'))),
+        PopupMenuItem(
+            value: 'novo',
+            child: ListTile(dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Novo grupo…'))),
         PopupMenuItem(
             value: 'grupos',
             child: ListTile(dense: true, leading: Icon(Icons.account_tree_outlined), title: Text('Grupos…'))),
@@ -902,6 +906,9 @@ List<Widget> menuAgrupado(
 }) {
   final grupos = ref.watch(menuGruposProvider).value?[secao] ?? const <GrupoMenu>[];
   if (grupos.isEmpty) return itens.map((e) => e.$2).toList();
+  // grupo sem itens (ex.: subgrupo recem-criado) so aparece para o administrador
+  final admin = ref.watch(userProvider)?.policy?.isAdministrator == true;
+  bool mostra(_NoGrupo f) => admin || !f.vazio;
   final porChave = {for (final e in itens) e.$1: e.$2};
   // arvore pelos nomes com "/"
   final raiz = _NoGrupo('', '');
@@ -939,14 +946,14 @@ List<Widget> menuAgrupado(
       filhos: rec
           ? const []
           : [
-              ...n.filhos.where((f) => !f.vazio).map(desenhar),
+              ...n.filhos.where(mostra).map(desenhar),
               ...n.itens.map((c) => porChave[c]!),
             ],
     );
   }
 
   return [
-    ...raiz.filhos.where((f) => !f.vazio).map(desenhar),
+    ...raiz.filhos.where(mostra).map(desenhar),
     ...itens.where((e) => !usados.contains(e.$1)).map((e) => e.$2),
   ];
 }
@@ -1008,10 +1015,16 @@ class _ArvoreGrupoState extends ConsumerState<_ArvoreGrupo> {
                       iconSize: 18,
                       iconColor: cor,
                       icon: const Icon(Icons.more_vert),
-                      onSelected: (v) => v == 'ren'
-                          ? renomearGrupo(context, ref, widget.secao, widget.caminho)
-                          : excluirGrupo(context, ref, widget.secao, widget.caminho),
+                      onSelected: (v) => switch (v) {
+                        'sub' => novoSubgrupo(context, ref, widget.secao, widget.caminho),
+                        'ren' => renomearGrupo(context, ref, widget.secao, widget.caminho),
+                        _ => excluirGrupo(context, ref, widget.secao, widget.caminho),
+                      },
                       itemBuilder: (_) => const [
+                        PopupMenuItem(
+                            value: 'sub',
+                            child: ListTile(
+                                dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Novo subgrupo…'))),
                         PopupMenuItem(
                             value: 'ren',
                             child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Renomear'))),
@@ -1070,6 +1083,34 @@ Future<List<GrupoMenu>> _gruposAtuais(WidgetRef ref, String secao) async =>
         .toList();
 
 String _limparCaminho(String t) => t.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).join('/');
+
+/// "⋯" do grupo no menu: criar um subgrupo dentro dele (entra depois dos subgrupos que ja existem).
+Future<void> novoSubgrupo(BuildContext context, WidgetRef ref, String secao, String caminho) async {
+  final t = await _pedirTexto(
+      context, caminho.isEmpty ? 'Nome do novo grupo' : 'Nome do novo subgrupo de "${caminho.split('/').last}"');
+  if (t == null || !context.mounted) return;
+  final nome = _limparCaminho(t.replaceAll('/', ' '));
+  if (nome.isEmpty) return;
+  final novo = caminho.isEmpty ? nome : '$caminho/$nome';
+  final gs = await _gruposAtuais(ref, secao);
+  if (gs.any((g) => g.nome.toLowerCase() == novo.toLowerCase())) {
+    if (context.mounted) _aviso(context, 'Já existe o grupo "$nome".');
+    return;
+  }
+  final ultimo = caminho.isEmpty ? -1 : gs.lastIndexWhere((g) => g.nome == caminho || g.nome.startsWith('$caminho/'));
+  gs.insert(ultimo < 0 ? gs.length : ultimo + 1, GrupoMenu(novo, []));
+  // o grupo pai abre para mostrar o subgrupo novo
+  final k = 'g_${secao}_$caminho';
+  if (caminho.isNotEmpty && ref.read(menuRecolhidoProvider(k))) alternarMenuRecolhido(ref, k);
+  final erro = await _gravarGrupos(ref, secao, gs);
+  if (context.mounted) {
+    _aviso(
+        context,
+        erro ??
+            '${caminho.isEmpty ? 'Grupo' : 'Subgrupo'} "$nome" criado. Para colocar itens nele: '
+                '${secao == 'videoaulas' ? '"Mudar de grupo…" no ⋯ da videoaula' : '⋯ da Biblioteca › Grupos…'}.');
+  }
+}
 
 /// "⋯" do grupo no menu: renomear (os subgrupos acompanham).
 Future<void> renomearGrupo(BuildContext context, WidgetRef ref, String secao, String caminho) async {

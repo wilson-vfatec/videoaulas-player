@@ -12,6 +12,7 @@ import 'package:fladder/models/collection_types.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/library_filter_model.dart';
+import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/fladder_image.dart';
@@ -139,7 +140,21 @@ class ViewModel {
     return id.hashCode ^ serverId.hashCode;
   }
 
-  Future<void> navigateToView(BuildContext context) async {
+  Future<void> navigateToView(BuildContext context, {WidgetRef? ref}) async {
+    // videoaulas.online: com uma playlist so (a "Fila de exibicao"), o menu Playlists ja abre a playlist
+    if (collectionType == CollectionType.playlists && ref != null) {
+      try {
+        final r = await ref.read(jellyApiProvider).itemsGet(parentId: id, limit: 2);
+        final lista = r.body?.items ?? [];
+        if (lista.length == 1 && lista.first.id != null && context.mounted) {
+          LibrarySearchRoute(parentId: [lista.first.id!, "folder"])
+              .withFilter(CollectionType.folders.defaultFilters)
+              .push(context);
+          return;
+        }
+      } catch (_) {}
+      if (!context.mounted) return;
+    }
     if (collectionType == CollectionType.livetv) {
       context.pushRoute(
         LiveTvRoute(

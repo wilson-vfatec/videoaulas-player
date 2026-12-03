@@ -1,3 +1,4 @@
+import 'dart:js_interop';
 import 'dart:developer';
 import 'dart:math' show Random, min;
 
@@ -606,7 +607,16 @@ void telaCheiaNoCelular(BuildContext context) {
   if (!kIsWeb) return;
   if (AdaptiveLayout.viewSizeOf(context) != ViewSize.phone) return;
   try {
-    if (web.document.fullscreenElement == null) web.document.documentElement?.requestFullscreen();
+    if (web.document.fullscreenElement == null) {
+      web.document.documentElement?.requestFullscreen().toDart.then((_) => liberarRotacao()).catchError((_) {});
+    }
+  } catch (_) {}
+}
+
+/// videoaulas.online: em tela cheia o video gira junto com o celular (o app instalado ficava preso em retrato)
+void liberarRotacao() {
+  try {
+    web.window.screen.orientation.lock('any').toDart.catchError((_) => null);
   } catch (_) {}
 }
 
