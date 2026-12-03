@@ -22,11 +22,11 @@ class FullScreenButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(argumentsStateProvider.select((value) => value.htpcMode))) return const SizedBox.shrink();
     final fullScreen = ref.watch(mediaPlaybackProvider.select((value) => value.fullScreen));
+    // videoaulas.online: icone padrao de tela cheia, com dica (o anterior parecia "espelhar tela")
     return IconButton(
+      tooltip: fullScreen ? 'Sair da tela cheia (F)' : 'Tela cheia (F)',
       onPressed: () => fullScreenHelper.toggleFullScreen(ref),
-      icon: Icon(
-        fullScreen ? IconsaxPlusLinear.screenmirroring : IconsaxPlusLinear.maximize_4,
-      ),
+      icon: Icon(fullScreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, size: 28),
     );
   }
 }
