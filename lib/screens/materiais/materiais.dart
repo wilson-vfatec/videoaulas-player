@@ -408,6 +408,17 @@ Future<String?> _postReclass(WidgetRef ref, Map<String, dynamic> corpo) async {
   }
 }
 
+String _semAcento(String s) {
+  const de = 'áàâãäéèêëíìîïóòôõöúùûüçÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ';
+  const para = 'aaaaaeeeeiiiiooooouuuucaaaaaeeeeiiiiooooouuuuc';
+  final b = StringBuffer();
+  for (final ch in s.toLowerCase().split('')) {
+    final i = de.indexOf(ch);
+    b.write(i >= 0 ? para[i] : ch);
+  }
+  return b.toString();
+}
+
 class _Reclassificar extends ConsumerStatefulWidget {
   final Material_ m;
   final String raiz, grupo;
@@ -430,6 +441,10 @@ class _ReclassificarState extends ConsumerState<_Reclassificar> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final raizes = ref.watch(raizesProvider).value ?? [];
+    final caminhoGrupo = <String, String>{
+      for (final g in ref.watch(menuGruposProvider).value?['biblioteca'] ?? const <GrupoMenu>[])
+        for (final i in g.itens) i: g.nome,
+    };
     final grupos = (ref.watch(avulsosProvider(raiz)).value?.keys.where((k) => k.isNotEmpty).toList() ?? [])..sort();
     final filtro = grupo.text.toLowerCase();
     final sugestoes = grupos.where((g) => filtro.isEmpty || g.toLowerCase().contains(filtro)).take(40).toList();
@@ -442,11 +457,32 @@ class _ReclassificarState extends ConsumerState<_Reclassificar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
           children: [
-            DropdownButtonFormField<String>(
-              initialValue: raizes.any((r) => r.pasta == raiz) ? raiz : null,
-              decoration: const InputDecoration(labelText: 'Coleção', border: OutlineInputBorder(), isDense: true),
-              items: raizes.map((r) => DropdownMenuItem(value: r.pasta, child: Text(r.nome))).toList(),
-              onChanged: (v) => setState(() => raiz = v ?? raiz),
+            // videoaulas.online: combo com pesquisa; mostra o caminho no menu (Grupo › Subgrupo › Coleção)
+            LayoutBuilder(
+              builder: (context, c) => DropdownMenu<String>(
+                width: c.maxWidth,
+                menuHeight: 320,
+                initialSelection: raizes.any((r) => r.pasta == raiz) ? raiz : null,
+                label: const Text('Coleção (digite para pesquisar)'),
+                leadingIcon: const Icon(Icons.search, size: 20),
+                enableFilter: true,
+                enableSearch: true,
+                requestFocusOnTap: true,
+                filterCallback: (entries, q) {
+                  final f = _semAcento(q.trim());
+                  if (f.isEmpty) return entries;
+                  return entries.where((e) => _semAcento(e.label).contains(f)).toList();
+                },
+                dropdownMenuEntries: [
+                  for (final r in raizes)
+                    DropdownMenuEntry(
+                      value: r.pasta,
+                      label: [...?caminhoGrupo[r.pasta]?.split('/'), r.nome].join(' › '),
+                      leadingIcon: const Icon(Icons.folder_outlined, size: 18),
+                    ),
+                ],
+                onSelected: (v) => setState(() => raiz = v ?? raiz),
+              ),
             ),
             TextField(
               controller: grupo,
@@ -544,26 +580,47 @@ class RaizBib {
 }
 
 /// Colecoes da Biblioteca na ordem do menu (o administrador muda pelo "⋯" do grupo Biblioteca).
-final raizesProvider = FutureProvider<List<RaizBib>>((ref) async {
-  final padrao = bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
-  try {
-    final token = ref.read(userProvider)?.credentials.token ?? '';
-    final r = await http.get(Uri.base.resolve('mat/api/raizes'), headers: {'Authorization': 'MediaBrowser Token="$token"'});
-    if (r.statusCode != 200) return padrao;
-    final l = (jsonDecode(utf8.decode(r.bodyBytes))['raizes'] as List?) ?? [];
-    return l.map((e) => RaizBib(e['pasta'].toString(), (e['nome'] ?? e['pasta']).toString())).toList();
-  } catch (_) {
-    return padrao;
+List<RaizBib> _raizesDoJson(List? l) =>
+    (l ?? []).map((e) => RaizBib(e['pasta'].toString(), (e['nome'] ?? e['pasta']).toString())).toList();
+
+/// videoaulas.online: depois de renomear/excluir, a lista devolvida pelo servidor entra na hora ([definir]).
+class RaizesNotifier extends AsyncNotifier<List<RaizBib>> {
+  @override
+  Future<List<RaizBib>> build() async {
+    final padrao = bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
+    try {
+      final token = ref.read(userProvider)?.credentials.token ?? '';
+      final r =
+          await http.get(Uri.base.resolve('mat/api/raizes'), headers: {'Authorization': 'MediaBrowser Token="$token"'});
+      if (r.statusCode != 200) return padrao;
+      return _raizesDoJson(jsonDecode(utf8.decode(r.bodyBytes))['raizes'] as List?);
+    } catch (_) {
+      return padrao;
+    }
   }
-});
+
+  void definir(List<RaizBib> l) => state = AsyncData(l);
+}
+
+final raizesProvider = AsyncNotifierProvider<RaizesNotifier, List<RaizBib>>(RaizesNotifier.new);
 
 Future<String?> _postRaiz(WidgetRef ref, Map<String, dynamic> corpo) async {
   final token = ref.read(userProvider)?.credentials.token ?? '';
   final r = await http.post(Uri.base.resolve('mat/api/raizes'),
       headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
       body: jsonEncode(corpo));
+  if (r.statusCode == 200) {
+    try {
+      final l = jsonDecode(utf8.decode(r.bodyBytes))['raizes'] as List?;
+      if (l != null) {
+        ref.read(raizesProvider.notifier).definir(_raizesDoJson(l));
+        return null;
+      }
+    } catch (_) {}
+    ref.invalidate(raizesProvider);
+    return null;
+  }
   ref.invalidate(raizesProvider);
-  if (r.statusCode == 200) return null;
   try {
     return jsonDecode(utf8.decode(r.bodyBytes))['erro']?.toString();
   } catch (_) {
@@ -797,24 +854,33 @@ class GrupoMenu {
   Map<String, dynamic> toJson() => {'nome': nome, 'itens': itens};
 }
 
-/// secao ('videoaulas' | 'biblioteca') -> grupos na ordem do menu
-final menuGruposProvider = FutureProvider<Map<String, List<GrupoMenu>>>((ref) async {
-  try {
-    final token = ref.watch(userProvider)?.credentials.token ?? '';
-    if (token.isEmpty) return {};
-    final r =
-        await http.get(Uri.base.resolve('mat/api/menu-grupos'), headers: {'Authorization': 'MediaBrowser Token="$token"'});
-    if (r.statusCode != 200) return {};
-    final s = (jsonDecode(utf8.decode(r.bodyBytes))['secoes'] as Map?) ?? {};
-    return s.map((k, v) => MapEntry(
-        k.toString(),
-        (v as List)
-            .map((g) => GrupoMenu(g['nome'].toString(), ((g['itens'] as List?) ?? []).map((e) => e.toString()).toList()))
-            .toList()));
-  } catch (_) {
-    return {};
+Map<String, List<GrupoMenu>> _gruposDoJson(Map? s) => (s ?? {}).map((k, v) => MapEntry(
+    k.toString(),
+    (v as List)
+        .map((g) => GrupoMenu(g['nome'].toString(), ((g['itens'] as List?) ?? []).map((e) => e.toString()).toList()))
+        .toList()));
+
+class MenuGruposNotifier extends AsyncNotifier<Map<String, List<GrupoMenu>>> {
+  @override
+  Future<Map<String, List<GrupoMenu>>> build() async {
+    try {
+      final token = ref.watch(userProvider)?.credentials.token ?? '';
+      if (token.isEmpty) return {};
+      final r = await http.get(Uri.base.resolve('mat/api/menu-grupos'),
+          headers: {'Authorization': 'MediaBrowser Token="$token"'});
+      if (r.statusCode != 200) return {};
+      return _gruposDoJson(jsonDecode(utf8.decode(r.bodyBytes))['secoes'] as Map?);
+    } catch (_) {
+      return {};
+    }
   }
-});
+
+  void definir(Map<String, List<GrupoMenu>> g) => state = AsyncData(g);
+}
+
+/// secao ('videoaulas' | 'biblioteca') -> grupos na ordem do menu
+final menuGruposProvider =
+    AsyncNotifierProvider<MenuGruposNotifier, Map<String, List<GrupoMenu>>>(MenuGruposNotifier.new);
 
 class _NoGrupo {
   final String nome, caminho;
@@ -978,8 +1044,15 @@ Future<String?> _gravarGrupos(WidgetRef ref, String secao, List<GrupoMenu> grupo
     final r = await http.post(Uri.base.resolve('mat/api/menu-grupos'),
         headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
         body: jsonEncode({'secao': secao, 'grupos': grupos.map((g) => g.toJson()).toList()}));
+    if (r.statusCode == 200) {
+      try {
+        ref.read(menuGruposProvider.notifier).definir(_gruposDoJson(jsonDecode(utf8.decode(r.bodyBytes))['secoes'] as Map?));
+      } catch (_) {
+        ref.invalidate(menuGruposProvider);
+      }
+      return null;
+    }
     ref.invalidate(menuGruposProvider);
-    if (r.statusCode == 200) return null;
     try {
       return jsonDecode(utf8.decode(r.bodyBytes))['erro']?.toString();
     } catch (_) {
@@ -1055,21 +1128,31 @@ Future<void> mudarDeGrupo(BuildContext context, WidgetRef ref,
   }
   final atual = gs.firstWhere((g) => g.itens.contains(chave), orElse: () => GrupoMenu('', [])).nome;
   const novoGrupo = '\u0000novo';
+  var busca = '';
   final escolha = await showDialog<String>(
     context: context,
-    builder: (d) => SimpleDialog(
+    builder: (d) => StatefulBuilder(builder: (d, setD) => SimpleDialog(
       title: Text('Mudar "$nome" de grupo'),
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: TextField(
+            autofocus: true,
+            decoration: const InputDecoration(
+                isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Pesquisar grupo…'),
+            onChanged: (v) => setD(() => busca = _semAcento(v.trim())),
+          ),
+        ),
         SizedBox(
           width: 420,
           height: 420,
           child: ListView(children: [
-            for (final c in caminhos)
+            for (final c in caminhos.where((c) => busca.isEmpty || _semAcento(c).contains(busca)))
               ListTile(
                 dense: true,
-                contentPadding: EdgeInsets.only(left: 16.0 + 18 * (c.split('/').length - 1), right: 16),
+                contentPadding: EdgeInsets.only(left: busca.isEmpty ? 16.0 + 18 * (c.split('/').length - 1) : 16, right: 16),
                 leading: Icon(c == atual ? Icons.folder : Icons.folder_outlined, size: 20),
-                title: Text(c.split('/').last),
+                title: Text(busca.isEmpty ? c.split('/').last : c.replaceAll('/', ' › ')),
                 selected: c == atual,
                 onTap: () => Navigator.pop(d, c),
               ),
@@ -1088,7 +1171,7 @@ Future<void> mudarDeGrupo(BuildContext context, WidgetRef ref,
           ]),
         ),
       ],
-    ),
+    )),
   );
   if (escolha == null || !context.mounted) return;
   var destino = escolha;

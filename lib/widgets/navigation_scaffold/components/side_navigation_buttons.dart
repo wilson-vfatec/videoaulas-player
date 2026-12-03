@@ -106,7 +106,7 @@ class SideNavigationButtons extends ConsumerWidget {
     final recVideoaulas = ref.watch(menuRecolhidoProvider('videoaulas'));
     final raizBiblioteca = ref.watch(bibliotecaRaizProvider);
     final buscandoBiblioteca = ref.watch(bibliotecaBuscaProvider).isNotEmpty; // na pesquisa nenhuma coleção fica marcada
-    final colecoes = ref.watch(raizesProvider).value ?? bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
+    final colecoes = ref.watch(raizesProvider).value ?? const <RaizBib>[]; // sem a lista antiga fixa enquanto carrega
     final adminBib = ref.watch(userProvider)?.policy?.isAdministrator == true;
     Widget subitemBiblioteca(String raiz, String rotulo, IconData icone, IconData iconeSel,
         {double recuo = 14, bool colecao = false}) {
