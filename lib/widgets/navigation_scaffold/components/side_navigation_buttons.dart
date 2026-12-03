@@ -108,7 +108,8 @@ class SideNavigationButtons extends ConsumerWidget {
     final buscandoBiblioteca = ref.watch(bibliotecaBuscaProvider).isNotEmpty; // na pesquisa nenhuma coleção fica marcada
     final colecoes = ref.watch(raizesProvider).value ?? bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
     final adminBib = ref.watch(userProvider)?.policy?.isAdministrator == true;
-    Widget subitemBiblioteca(String raiz, String rotulo, IconData icone, IconData iconeSel, {double recuo = 14}) {
+    Widget subitemBiblioteca(String raiz, String rotulo, IconData icone, IconData iconeSel,
+        {double recuo = 14, bool colecao = false}) {
       final sel = currentIndex == idxBiblioteca && raizBiblioteca == raiz && !buscandoBiblioteca;
       return Padding(
         padding: EdgeInsets.only(left: recuo),
@@ -119,6 +120,8 @@ class SideNavigationButtons extends ConsumerWidget {
           expanded: shouldExpand,
           icon: Icon(icone, size: 20),
           selectedIcon: Icon(iconeSel, size: 20),
+          // videoaulas.online: "⋯" da colecao (renomear, mudar de grupo, excluir) - so administrador
+          trailing: colecao && adminBib ? acoesColecao(context, ref, RaizBib(raiz, rotulo)) : const [],
           onPressed: () {
             ref.read(bibliotecaRaizProvider.notifier).state = raiz;
             ref.read(bibliotecaBuscaProvider.notifier).state = ''; // abrir uma colecao sai da pesquisa
@@ -245,7 +248,7 @@ class SideNavigationButtons extends ConsumerWidget {
                         colecoes
                             .map((r) => (
                                   r.pasta,
-                                  subitemBiblioteca(r.pasta, r.nome, Icons.folder_outlined, Icons.folder, recuo: 0)
+                                  subitemBiblioteca(r.pasta, r.nome, Icons.folder_outlined, Icons.folder, recuo: 0, colecao: true)
                                 ))
                             .toList(),
                         selecionados: {if (currentIndex == idxBiblioteca && !buscandoBiblioteca) raizBiblioteca},

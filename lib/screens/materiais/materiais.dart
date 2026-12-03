@@ -17,6 +17,7 @@ import 'dart:ui_web' as ui_web;
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/texto_com_dica.dart';
 
 class Material_ {
@@ -862,6 +863,8 @@ List<Widget> menuAgrupado(
     final k = 'g_${secao}_${n.caminho}';
     final rec = ref.watch(menuRecolhidoProvider(k));
     return _ArvoreGrupo(
+      secao: secao,
+      caminho: n.caminho,
       nome: n.nome,
       recolhido: rec,
       destaque: rec && n.contem(selecionados),
@@ -882,50 +885,274 @@ List<Widget> menuAgrupado(
 }
 
 /// No da arvore do menu: seta + pasta + nome; os filhos ficam recuados com uma linha-guia a esquerda.
-class _ArvoreGrupo extends StatelessWidget {
-  final String nome;
+/// Administrador: "⋯" ao passar o mouse com Renomear e Excluir.
+class _ArvoreGrupo extends ConsumerStatefulWidget {
+  final String secao, caminho, nome;
   final bool recolhido, destaque;
   final VoidCallback aoAlternar;
   final List<Widget> filhos;
   const _ArvoreGrupo(
-      {required this.nome, required this.recolhido, required this.destaque, required this.aoAlternar, required this.filhos});
+      {required this.secao,
+      required this.caminho,
+      required this.nome,
+      required this.recolhido,
+      required this.destaque,
+      required this.aoAlternar,
+      required this.filhos});
+
+  @override
+  ConsumerState<_ArvoreGrupo> createState() => _ArvoreGrupoState();
+}
+
+class _ArvoreGrupoState extends ConsumerState<_ArvoreGrupo> {
+  bool sobre = false;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final cor = destaque ? cs.primary : cs.onSurface.withValues(alpha: 0.85);
+    final cor = widget.destaque ? cs.primary : cs.onSurface.withValues(alpha: 0.85);
+    final admin = ref.watch(userProvider)?.policy?.isAdministrator == true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InkWell(
+        MouseRegion(
+          onEnter: (_) => setState(() => sobre = true),
+          onExit: (_) => setState(() => sobre = false),
+          child: InkWell(
             borderRadius: BorderRadius.circular(10),
-            onTap: aoAlternar,
+            onTap: widget.aoAlternar,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(4, 9, 8, 9),
               child: Row(children: [
-                Icon(recolhido ? Icons.chevron_right : Icons.expand_more, size: 18, color: cor),
+                Icon(widget.recolhido ? Icons.chevron_right : Icons.expand_more, size: 18, color: cor),
                 const SizedBox(width: 4),
-                Icon(recolhido ? Icons.folder_outlined : Icons.folder_open_outlined, size: 20, color: cor),
+                Icon(widget.recolhido ? Icons.folder_outlined : Icons.folder_open_outlined, size: 20, color: cor),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: TextoComDica(nome, style: TextStyle(fontWeight: FontWeight.w600, color: cor, fontSize: 14)),
+                  child: TextoComDica(widget.nome,
+                      style: TextStyle(fontWeight: FontWeight.w600, color: cor, fontSize: 14)),
                 ),
+                if (admin && sobre)
+                  SizedBox(
+                    height: 20,
+                    child: PopupMenuButton<String>(
+                      tooltip: 'Opções do grupo',
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      iconColor: cor,
+                      icon: const Icon(Icons.more_vert),
+                      onSelected: (v) => v == 'ren'
+                          ? renomearGrupo(context, ref, widget.secao, widget.caminho)
+                          : excluirGrupo(context, ref, widget.secao, widget.caminho),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                            value: 'ren',
+                            child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Renomear'))),
+                        PopupMenuItem(
+                            value: 'exc',
+                            child: ListTile(dense: true, leading: Icon(Icons.delete_outline), title: Text('Excluir'))),
+                      ],
+                    ),
+                  ),
               ]),
             ),
+          ),
         ),
-        if (filhos.isNotEmpty)
+        if (widget.filhos.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(left: 12),
             child: Container(
               decoration: BoxDecoration(border: Border(left: BorderSide(color: cs.outlineVariant, width: 1))),
               padding: const EdgeInsets.only(left: 6),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: filhos),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.filhos),
             ),
           ),
       ],
     );
   }
 }
+
+Future<String?> _gravarGrupos(WidgetRef ref, String secao, List<GrupoMenu> grupos) async {
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  try {
+    final r = await http.post(Uri.base.resolve('mat/api/menu-grupos'),
+        headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+        body: jsonEncode({'secao': secao, 'grupos': grupos.map((g) => g.toJson()).toList()}));
+    ref.invalidate(menuGruposProvider);
+    if (r.statusCode == 200) return null;
+    try {
+      return jsonDecode(utf8.decode(r.bodyBytes))['erro']?.toString();
+    } catch (_) {
+      return 'Erro ${r.statusCode}';
+    }
+  } catch (e) {
+    return 'Não foi possível gravar: $e';
+  }
+}
+
+Future<List<GrupoMenu>> _gruposAtuais(WidgetRef ref, String secao) async =>
+    ((await ref.read(menuGruposProvider.future))[secao] ?? [])
+        .map((g) => GrupoMenu(g.nome, List.of(g.itens)))
+        .toList();
+
+String _limparCaminho(String t) => t.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).join('/');
+
+/// "⋯" do grupo no menu: renomear (os subgrupos acompanham).
+Future<void> renomearGrupo(BuildContext context, WidgetRef ref, String secao, String caminho) async {
+  final partes = caminho.split('/');
+  final t = await _pedirTexto(context, 'Nome do grupo', inicial: partes.last);
+  if (t == null || !context.mounted) return;
+  final nomeNovo = _limparCaminho(t.replaceAll('/', ' '));
+  if (nomeNovo.isEmpty || nomeNovo == partes.last) return;
+  final novo = [...partes.sublist(0, partes.length - 1), nomeNovo].join('/');
+  final gs = await _gruposAtuais(ref, secao);
+  if (gs.any((g) => g.nome.toLowerCase() == novo.toLowerCase())) {
+    if (context.mounted) _aviso(context, 'Já existe o grupo "$nomeNovo".');
+    return;
+  }
+  String troca(String g) => g == caminho ? novo : (g.startsWith('$caminho/') ? '$novo${g.substring(caminho.length)}' : g);
+  // grupo que so existia como "pai" de subgrupos: passa a existir com o nome novo
+  final lista = gs.map((g) => GrupoMenu(troca(g.nome), g.itens)).toList();
+  final erro = await _gravarGrupos(ref, secao, lista);
+  if (context.mounted) _aviso(context, erro ?? 'Grupo renomeado.');
+}
+
+/// "⋯" do grupo no menu: excluir o grupo e os subgrupos (os itens voltam para "sem grupo").
+Future<void> excluirGrupo(BuildContext context, WidgetRef ref, String secao, String caminho) async {
+  final nome = caminho.split('/').last;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text('Excluir o grupo "$nome"?'),
+      content: const Text(
+          'O grupo e os subgrupos dele saem do menu. Os itens de dentro continuam no site, no fim da lista (sem grupo). Nada é apagado do NAS.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Excluir')),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final gs = await _gruposAtuais(ref, secao);
+  final erro = await _gravarGrupos(
+      ref, secao, gs.where((g) => g.nome != caminho && !g.nome.startsWith('$caminho/')).toList());
+  if (context.mounted) _aviso(context, erro ?? 'Grupo "$nome" excluído.');
+}
+
+/// "⋯" do item (coleção de PDFs ou biblioteca de videoaulas): escolher outro grupo.
+Future<void> mudarDeGrupo(BuildContext context, WidgetRef ref,
+    {required String secao, required String chave, required String nome}) async {
+  final gs = await _gruposAtuais(ref, secao);
+  if (!context.mounted) return;
+  // todos os grupos, inclusive os "pais" que so existem pelos subgrupos
+  final caminhos = <String>[];
+  for (final g in gs) {
+    final p = g.nome.split('/');
+    for (var i = 1; i <= p.length; i++) {
+      final c = p.sublist(0, i).join('/');
+      if (!caminhos.contains(c)) caminhos.add(c);
+    }
+  }
+  final atual = gs.firstWhere((g) => g.itens.contains(chave), orElse: () => GrupoMenu('', [])).nome;
+  const novoGrupo = '\u0000novo';
+  final escolha = await showDialog<String>(
+    context: context,
+    builder: (d) => SimpleDialog(
+      title: Text('Mudar "$nome" de grupo'),
+      children: [
+        SizedBox(
+          width: 420,
+          height: 420,
+          child: ListView(children: [
+            for (final c in caminhos)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.only(left: 16.0 + 18 * (c.split('/').length - 1), right: 16),
+                leading: Icon(c == atual ? Icons.folder : Icons.folder_outlined, size: 20),
+                title: Text(c.split('/').last),
+                selected: c == atual,
+                onTap: () => Navigator.pop(d, c),
+              ),
+            const Divider(),
+            ListTile(
+                dense: true,
+                leading: const Icon(Icons.create_new_folder_outlined, size: 20),
+                title: const Text('Novo grupo…'),
+                onTap: () => Navigator.pop(d, novoGrupo)),
+            ListTile(
+                dense: true,
+                leading: const Icon(Icons.folder_off_outlined, size: 20),
+                title: const Text('Sem grupo'),
+                selected: atual.isEmpty,
+                onTap: () => Navigator.pop(d, '')),
+          ]),
+        ),
+      ],
+    ),
+  );
+  if (escolha == null || !context.mounted) return;
+  var destino = escolha;
+  if (escolha == novoGrupo) {
+    final t = await _pedirTexto(context, 'Nome do grupo (subgrupo: "Direito/Trabalho")');
+    if (t == null || !context.mounted) return;
+    destino = _limparCaminho(t);
+    if (destino.isEmpty) return;
+  }
+  if (destino == atual) return;
+  for (final g in gs) {
+    g.itens.remove(chave);
+  }
+  if (destino.isNotEmpty) {
+    final g = gs.firstWhere((g) => g.nome == destino, orElse: () {
+      final n = GrupoMenu(destino, []);
+      gs.add(n);
+      return n;
+    });
+    g.itens.add(chave);
+  }
+  final erro = await _gravarGrupos(ref, secao, gs);
+  if (context.mounted) _aviso(context, erro ?? (destino.isEmpty ? '"$nome" ficou sem grupo.' : '"$nome" foi para ${destino.replaceAll('/', ' › ')}.'));
+}
+
+/// "⋯" de uma coleção da Biblioteca no menu (so administrador).
+List<ItemAction> acoesColecao(BuildContext context, WidgetRef ref, RaizBib r) => [
+      ItemActionButton(
+        label: const Text('Renomear'),
+        icon: const Icon(Icons.edit_outlined),
+        action: () async {
+          final n = await _pedirTexto(context, 'Nome da coleção no menu', inicial: r.nome);
+          if (n == null || n.isEmpty || n == r.nome) return;
+          final erro = await _postRaiz(ref, {'acao': 'renomear', 'pasta': r.pasta, 'nome': n});
+          if (context.mounted) _aviso(context, erro ?? 'Coleção renomeada.');
+        },
+      ),
+      ItemActionButton(
+        label: const Text('Mudar de grupo…'),
+        icon: const Icon(Icons.drive_file_move_outline),
+        action: () => mudarDeGrupo(context, ref, secao: 'biblioteca', chave: r.pasta, nome: r.nome),
+      ),
+      ItemActionButton(
+        label: const Text('Excluir'),
+        icon: const Icon(Icons.delete_outline),
+        action: () async {
+          final ok = await showDialog<bool>(
+            context: context,
+            builder: (d) => AlertDialog(
+              title: Text('Tirar "${r.nome}" da Biblioteca?'),
+              content: const Text(
+                  'A coleção some do menu e da Biblioteca. A pasta e os PDFs continuam no NAS; dá para adicionar de novo depois.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancelar')),
+                FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Excluir')),
+              ],
+            ),
+          );
+          if (ok != true) return;
+          final erro = await _postRaiz(ref, {'acao': 'remover', 'pasta': r.pasta});
+          if (context.mounted) _aviso(context, erro ?? 'Coleção "${r.nome}" tirada da Biblioteca.');
+        },
+      ),
+    ];
 
 /// Janela do administrador: criar, renomear, ordenar e apagar grupos e escolher o grupo de cada item.
 Future<void> gerenciarGrupos(BuildContext context, WidgetRef ref,

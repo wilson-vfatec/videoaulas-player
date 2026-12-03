@@ -20,7 +20,6 @@ import 'package:fladder/widgets/navigation_scaffold/components/settings_user_ico
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_buttons.dart';
 import 'package:fladder/widgets/shared/custom_tooltip.dart';
 import 'package:fladder/screens/shared/fladder_logo.dart';
-import 'package:fladder/screens/materiais/materiais.dart';
 
 final navBarNode = FocusNode();
 

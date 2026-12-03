@@ -18,6 +18,7 @@ import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/library_search/widgets/library_views.dart';
+import 'package:fladder/screens/materiais/materiais.dart';
 import 'package:fladder/screens/metadata/refresh_metadata.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/color_extensions.dart';
@@ -384,6 +385,11 @@ class ViewNavigationItem extends ConsumerWidget {
           label: const Text('Renomear'),
           icon: const Icon(IconsaxPlusLinear.edit_2),
           action: () => _renomearBiblioteca(context, ref, view),
+        ),
+        ItemActionButton(
+          label: const Text('Mudar de grupo…'),
+          icon: const Icon(Icons.drive_file_move_outline),
+          action: () => mudarDeGrupo(context, ref, secao: 'videoaulas', chave: view.id, nome: view.name),
         ),
         ItemActionButton(
           label: const Text('Excluir'),
