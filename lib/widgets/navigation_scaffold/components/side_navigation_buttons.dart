@@ -70,13 +70,23 @@ class SideNavigationButtons extends ConsumerWidget {
               ? PopupMenuButton<String>(
                   tooltip: 'Opções',
                   icon: const Icon(Icons.more_horiz, size: 18),
-                  onSelected: (_) =>
-                      novaBiblioteca(context, ref, aoCriar: () => ref.read(viewsProvider.notifier).fetchViews()),
+                  onSelected: (v) => v == 'grupos'
+                      ? gerenciarGrupos(context, ref,
+                          secao: 'videoaulas',
+                          titulo: 'Videoaulas',
+                          itens: views
+                              .where((x) => x.collectionType != CollectionType.playlists)
+                              .map((x) => (x.id, x.name))
+                              .toList())
+                      : novaBiblioteca(context, ref, aoCriar: () => ref.read(viewsProvider.notifier).fetchViews()),
                   itemBuilder: (_) => const [
                     PopupMenuItem(
                         value: 'nova',
                         child: ListTile(
                             dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Nova biblioteca…'))),
+                    PopupMenuItem(
+                        value: 'grupos',
+                        child: ListTile(dense: true, leading: Icon(Icons.account_tree_outlined), title: Text('Grupos…'))),
                   ],
                 )
               : null,
@@ -98,10 +108,10 @@ class SideNavigationButtons extends ConsumerWidget {
     final buscandoBiblioteca = ref.watch(bibliotecaBuscaProvider).isNotEmpty; // na pesquisa nenhuma coleção fica marcada
     final colecoes = ref.watch(raizesProvider).value ?? bibliotecaRaizes.map((r) => RaizBib(r, r)).toList();
     final adminBib = ref.watch(userProvider)?.policy?.isAdministrator == true;
-    Widget subitemBiblioteca(String raiz, String rotulo, IconData icone, IconData iconeSel) {
+    Widget subitemBiblioteca(String raiz, String rotulo, IconData icone, IconData iconeSel, {double recuo = 14}) {
       final sel = currentIndex == idxBiblioteca && raizBiblioteca == raiz && !buscandoBiblioteca;
       return Padding(
-        padding: const EdgeInsets.only(left: 14),
+        padding: EdgeInsets.only(left: recuo),
         child: NavigationButton(
           label: rotulo,
           selected: sel,
@@ -117,6 +127,17 @@ class SideNavigationButtons extends ConsumerWidget {
         ),
       );
     }
+
+    final itensVideoaulas = views
+        .where((v) => v != viewPlaylists)
+        .map((view) => ViewNavigationItem(
+              view: view,
+              expandedSideBar: expandedSideBar,
+              usePostersForLibrary: usePostersForLibrary,
+              shouldExpand: shouldExpand,
+              toolTipPosition: tooltipPosition,
+            ))
+        .toList();
 
     final List<Widget> navItems = [
       if (filters.isNotEmpty)
@@ -154,15 +175,9 @@ class SideNavigationButtons extends ConsumerWidget {
           ref,
         )
       ] else ...[
-        ...views.where((v) => v != viewPlaylists).map(
-          (view) => ViewNavigationItem(
-            view: view,
-            expandedSideBar: expandedSideBar,
-            usePostersForLibrary: usePostersForLibrary,
-            shouldExpand: shouldExpand,
-            toolTipPosition: tooltipPosition,
-          ),
-        )
+        ...(shouldExpand && useOverflow
+            ? menuAgrupado(ref, 'videoaulas', itensVideoaulas.map((w) => (w.view.id, w as Widget)).toList())
+            : itensVideoaulas)
       ]
     ];
 
@@ -223,13 +238,25 @@ class SideNavigationButtons extends ConsumerWidget {
                         if (currentIndex != idxBiblioteca) destinations[idxBiblioteca].action?.call();
                       }),
                       subitemBiblioteca(bibliotecaFavoritos, 'Favoritos', Icons.favorite_border, Icons.favorite),
-                      ...colecoes.map((r) => subitemBiblioteca(r.pasta, r.nome, Icons.folder_outlined, Icons.folder)),
+                      // videoaulas.online: colecoes em arvore pelos grupos do menu ("⋯" > Grupos…)
+                      ...menuAgrupado(
+                        ref,
+                        'biblioteca',
+                        colecoes
+                            .map((r) => (
+                                  r.pasta,
+                                  subitemBiblioteca(r.pasta, r.nome, Icons.folder_outlined, Icons.folder, recuo: 0)
+                                ))
+                            .toList(),
+                        selecionados: {if (currentIndex == idxBiblioteca && !buscandoBiblioteca) raizBiblioteca},
+                      ).map((w) => Padding(padding: const EdgeInsets.only(left: 14), child: w)),
                     ],
                     const SizedBox(height: 6),
                   ],
                   if (cabecalhoVideoaulas != null) cabecalhoVideoaulas,
                 ],
                 children: recVideoaulas && cabecalhoVideoaulas != null ? const [] : navItems,
+                itensBusca: itensVideoaulas,
                 comBusca: !(recVideoaulas && cabecalhoVideoaulas != null),
                 // videoaulas.online: "Favoritos" (aulas marcadas com o coracao) e Playlists logo abaixo da busca
                 abaixoDaBusca: favoritosNaBusca
@@ -390,7 +417,14 @@ class _ScrollableNavItems extends StatefulWidget {
   final bool comBusca;
   final Widget? abaixoDaBusca;
   final List<Widget> antes;
-  const _ScrollableNavItems({required this.children, this.comBusca = false, this.abaixoDaBusca, this.antes = const []});
+  // videoaulas.online: com os cursos em grupos, a pesquisa procura na lista sem grupos
+  final List<ViewNavigationItem> itensBusca;
+  const _ScrollableNavItems(
+      {required this.children,
+      this.comBusca = false,
+      this.abaixoDaBusca,
+      this.antes = const [],
+      this.itensBusca = const []});
 
   @override
   State<_ScrollableNavItems> createState() => _ScrollableNavItemsState();
@@ -410,9 +444,7 @@ class _ScrollableNavItemsState extends State<_ScrollableNavItems> {
   Widget build(BuildContext context) {
     final itens = busca.isEmpty
         ? widget.children
-        : widget.children
-            .where((w) => w is ViewNavigationItem && w.view.name.toLowerCase().contains(busca.toLowerCase()))
-            .toList();
+        : widget.itensBusca.where((w) => w.view.name.toLowerCase().contains(busca.toLowerCase())).toList();
     // busca, Favoritos e Playlists rolam junto com a lista (tudo numa area so)
     final campoBusca = Padding(
       padding: const EdgeInsets.fromLTRB(8, 2, 4, 8),

@@ -579,6 +579,11 @@ Widget menuColecoes(BuildContext context, WidgetRef ref) => PopupMenuButton<Stri
       onSelected: (v) {
         if (v == 'add') adicionarColecao(context, ref);
         if (v == 'ger') gerenciarColecoes(context, ref);
+        if (v == 'grupos') {
+          final cols = ref.read(raizesProvider).value ?? [];
+          gerenciarGrupos(context, ref,
+              secao: 'biblioteca', titulo: 'Biblioteca', itens: cols.map((r) => (r.pasta, r.nome)).toList());
+        }
       },
       itemBuilder: (_) => const [
         PopupMenuItem(
@@ -587,6 +592,9 @@ Widget menuColecoes(BuildContext context, WidgetRef ref) => PopupMenuButton<Stri
         PopupMenuItem(
             value: 'ger',
             child: ListTile(dense: true, leading: Icon(Icons.tune), title: Text('Gerenciar coleções…'))),
+        PopupMenuItem(
+            value: 'grupos',
+            child: ListTile(dense: true, leading: Icon(Icons.account_tree_outlined), title: Text('Grupos…'))),
       ],
     );
 
@@ -774,6 +782,397 @@ class _GerenciarColecoes extends ConsumerWidget {
           label: const Text('Adicionar coleção…'),
         ),
         FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Fechar')),
+      ],
+    );
+  }
+}
+
+// ---- grupos do menu lateral (Videoaulas e Biblioteca): so organizam o menu, nada muda no Jellyfin ou no NAS ----
+class GrupoMenu {
+  final String nome;
+  final List<String> itens; // videoaulas: id da biblioteca; biblioteca: pasta da colecao
+  GrupoMenu(this.nome, this.itens);
+  Map<String, dynamic> toJson() => {'nome': nome, 'itens': itens};
+}
+
+/// secao ('videoaulas' | 'biblioteca') -> grupos na ordem do menu
+final menuGruposProvider = FutureProvider<Map<String, List<GrupoMenu>>>((ref) async {
+  try {
+    final token = ref.watch(userProvider)?.credentials.token ?? '';
+    if (token.isEmpty) return {};
+    final r =
+        await http.get(Uri.base.resolve('mat/api/menu-grupos'), headers: {'Authorization': 'MediaBrowser Token="$token"'});
+    if (r.statusCode != 200) return {};
+    final s = (jsonDecode(utf8.decode(r.bodyBytes))['secoes'] as Map?) ?? {};
+    return s.map((k, v) => MapEntry(
+        k.toString(),
+        (v as List)
+            .map((g) => GrupoMenu(g['nome'].toString(), ((g['itens'] as List?) ?? []).map((e) => e.toString()).toList()))
+            .toList()));
+  } catch (_) {
+    return {};
+  }
+});
+
+class _NoGrupo {
+  final String nome, caminho;
+  final List<_NoGrupo> filhos = [];
+  final List<String> itens = [];
+  _NoGrupo(this.nome, this.caminho);
+  bool contem(Set<String> chaves) => itens.any(chaves.contains) || filhos.any((f) => f.contem(chaves));
+  bool get vazio => itens.isEmpty && filhos.every((f) => f.vazio);
+}
+
+/// Monta o menu de uma secao em arvore: grupos (e subgrupos "Pai/Filho") recolhiveis com seus itens e,
+/// depois, os itens sem grupo. [itens] = (chave, widget) na ordem original.
+List<Widget> menuAgrupado(
+  WidgetRef ref,
+  String secao,
+  List<(String, Widget)> itens, {
+  Set<String> selecionados = const {},
+}) {
+  final grupos = ref.watch(menuGruposProvider).value?[secao] ?? const <GrupoMenu>[];
+  if (grupos.isEmpty) return itens.map((e) => e.$2).toList();
+  final porChave = {for (final e in itens) e.$1: e.$2};
+  // arvore pelos nomes com "/"
+  final raiz = _NoGrupo('', '');
+  final nos = <String, _NoGrupo>{'': raiz};
+  _NoGrupo no(String caminho) {
+    final existente = nos[caminho];
+    if (existente != null) return existente;
+    final i = caminho.lastIndexOf('/');
+    final pai = no(i < 0 ? '' : caminho.substring(0, i));
+    final n = _NoGrupo(caminho.substring(i + 1), caminho);
+    pai.filhos.add(n);
+    return nos[caminho] = n;
+  }
+
+  final usados = <String>{};
+  for (final g in grupos) {
+    final caminho = g.nome.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).join('/');
+    if (caminho.isEmpty) continue;
+    final n = no(caminho);
+    for (final c in g.itens) {
+      if (porChave.containsKey(c) && usados.add(c)) n.itens.add(c);
+    }
+  }
+
+  Widget desenhar(_NoGrupo n) {
+    final k = 'g_${secao}_${n.caminho}';
+    final rec = ref.watch(menuRecolhidoProvider(k));
+    return _ArvoreGrupo(
+      nome: n.nome,
+      recolhido: rec,
+      destaque: rec && n.contem(selecionados),
+      aoAlternar: () => alternarMenuRecolhido(ref, k),
+      filhos: rec
+          ? const []
+          : [
+              ...n.filhos.where((f) => !f.vazio).map(desenhar),
+              ...n.itens.map((c) => porChave[c]!),
+            ],
+    );
+  }
+
+  return [
+    ...raiz.filhos.where((f) => !f.vazio).map(desenhar),
+    ...itens.where((e) => !usados.contains(e.$1)).map((e) => e.$2),
+  ];
+}
+
+/// No da arvore do menu: seta + pasta + nome; os filhos ficam recuados com uma linha-guia a esquerda.
+class _ArvoreGrupo extends StatelessWidget {
+  final String nome;
+  final bool recolhido, destaque;
+  final VoidCallback aoAlternar;
+  final List<Widget> filhos;
+  const _ArvoreGrupo(
+      {required this.nome, required this.recolhido, required this.destaque, required this.aoAlternar, required this.filhos});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final cor = destaque ? cs.primary : cs.onSurface.withValues(alpha: 0.85);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Tooltip(
+          message: recolhido ? 'Abrir $nome' : 'Fechar $nome',
+          waitDuration: const Duration(milliseconds: 600),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: aoAlternar,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 9, 8, 9),
+              child: Row(children: [
+                Icon(recolhido ? Icons.chevron_right : Icons.expand_more, size: 18, color: cor),
+                const SizedBox(width: 4),
+                Icon(recolhido ? Icons.folder_outlined : Icons.folder_open_outlined, size: 20, color: cor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(nome,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w600, color: cor, fontSize: 14)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        if (filhos.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: Container(
+              decoration: BoxDecoration(border: Border(left: BorderSide(color: cs.outlineVariant, width: 1))),
+              padding: const EdgeInsets.only(left: 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: filhos),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Janela do administrador: criar, renomear, ordenar e apagar grupos e escolher o grupo de cada item.
+Future<void> gerenciarGrupos(BuildContext context, WidgetRef ref,
+        {required String secao, required String titulo, required List<(String, String)> itens}) =>
+    showDialog(
+        context: context, builder: (_) => _GerenciarGrupos(secao: secao, titulo: titulo, itens: itens));
+
+class _GerenciarGrupos extends ConsumerStatefulWidget {
+  final String secao, titulo;
+  final List<(String, String)> itens; // (chave, nome)
+  const _GerenciarGrupos({required this.secao, required this.titulo, required this.itens});
+  @override
+  ConsumerState<_GerenciarGrupos> createState() => _GerenciarGruposState();
+}
+
+class _GerenciarGruposState extends ConsumerState<_GerenciarGrupos> {
+  List<String>? grupos; // nomes na ordem
+  final Map<String, String> grupoDe = {}; // chave do item -> nome do grupo
+  final Map<String, List<String>> ordemOriginal = {}; // mantem a ordem que ja estava gravada
+  bool salvando = false;
+  String filtro = '';
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(menuGruposProvider.future).then((s) {
+      if (!mounted) return;
+      final gs = s[widget.secao] ?? [];
+      setState(() {
+        grupos = gs.map((g) => g.nome).toList();
+        for (final g in gs) {
+          ordemOriginal[g.nome] = g.itens;
+          for (final i in g.itens) {
+            grupoDe[i] = g.nome;
+          }
+        }
+      });
+    });
+  }
+
+  Future<void> _novoGrupo() async {
+    final t = await _pedirTexto(context, 'Nome do grupo (subgrupo: "Direito/Trabalho")');
+    final n = t?.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).join('/');
+    if (n == null || n.isEmpty) return;
+    if (grupos!.any((g) => g.toLowerCase() == n.toLowerCase())) {
+      _aviso(context, 'Já existe o grupo "$n".');
+      return;
+    }
+    setState(() => grupos!.add(n));
+  }
+
+  Future<void> _renomear(int i) async {
+    final antigo = grupos![i];
+    final t = await _pedirTexto(context, 'Nome do grupo', inicial: antigo);
+    final n = t?.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).join('/');
+    if (n == null || n.isEmpty || n == antigo) return;
+    // os subgrupos ("Antigo/...") acompanham
+    String novo(String g) => g == antigo ? n : (g.startsWith('$antigo/') ? '$n${g.substring(antigo.length)}' : g);
+    if (grupos!.any((g) => g != antigo && !g.startsWith('$antigo/') && g.toLowerCase() == n.toLowerCase())) {
+      _aviso(context, 'Já existe o grupo "$n".');
+      return;
+    }
+    setState(() {
+      for (var j = 0; j < grupos!.length; j++) {
+        final g = grupos![j];
+        final ng = novo(g);
+        if (ng != g) ordemOriginal[ng] = ordemOriginal.remove(g) ?? [];
+        grupos![j] = ng;
+      }
+      grupoDe.updateAll((k, v) => novo(v));
+    });
+  }
+
+  void _apagar(int i) => setState(() {
+        final g = grupos!.removeAt(i);
+        grupoDe.removeWhere((k, v) => v == g);
+      });
+
+  void _mover(int i, int d) => setState(() {
+        final g = grupos!.removeAt(i);
+        grupos!.insert(i + d, g);
+      });
+
+  Future<void> _salvar() async {
+    setState(() => salvando = true);
+    final ordemItens = widget.itens.map((e) => e.$1).toList();
+    final corpo = grupos!.map((g) {
+      final itens = grupoDe.entries.where((e) => e.value == g).map((e) => e.key).toList();
+      final antes = ordemOriginal[g] ?? [];
+      // quem ja estava no grupo mantem a posicao; os novos entram na ordem do menu
+      int pos(String k) {
+        final a = antes.indexOf(k);
+        return a >= 0 ? a : 100000 + ordemItens.indexOf(k);
+      }
+
+      itens.sort((a, b) => pos(a).compareTo(pos(b)));
+      return GrupoMenu(g, itens).toJson();
+    }).toList();
+    final token = ref.read(userProvider)?.credentials.token ?? '';
+    String? erro;
+    try {
+      final r = await http.post(Uri.base.resolve('mat/api/menu-grupos'),
+          headers: {'Authorization': 'MediaBrowser Token="$token"', 'Content-Type': 'application/json'},
+          body: jsonEncode({'secao': widget.secao, 'grupos': corpo}));
+      if (r.statusCode != 200) {
+        try {
+          erro = jsonDecode(utf8.decode(r.bodyBytes))['erro']?.toString();
+        } catch (_) {
+          erro = 'Erro ${r.statusCode}';
+        }
+      }
+    } catch (e) {
+      erro = 'Não foi possível gravar: $e';
+    }
+    ref.invalidate(menuGruposProvider);
+    if (!mounted) return;
+    setState(() => salvando = false);
+    if (erro != null) {
+      _aviso(context, erro);
+      return;
+    }
+    Navigator.pop(context);
+    _aviso(context, 'Grupos gravados.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final gs = grupos;
+    final itens = widget.itens
+        .where((e) => filtro.isEmpty || e.$2.toLowerCase().contains(filtro.toLowerCase()))
+        .toList();
+    return AlertDialog(
+      title: Text('Grupos – ${widget.titulo}'),
+      content: SizedBox(
+        width: 640,
+        height: 520,
+        child: gs == null
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Text('Grupos', style: Theme.of(context).textTheme.titleSmall),
+                    const Spacer(),
+                    TextButton.icon(
+                        onPressed: _novoGrupo,
+                        icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                        label: const Text('Novo grupo')),
+                  ]),
+                  if (gs.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                          'Nenhum grupo ainda. Crie um grupo (ex.: Direito, Contabilidade) e escolha abaixo o grupo de cada item. '
+                          'Para subgrupo, use barra no nome: "Direito/Trabalho".',
+                          style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
+                    )
+                  else
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 170),
+                      child: ListView(shrinkWrap: true, children: [
+                        for (var i = 0; i < gs.length; i++)
+                          ListTile(
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
+                            leading: const Icon(Icons.folder_outlined, size: 20),
+                            title: Text(gs[i]),
+                            subtitle: Text('${grupoDe.values.where((v) => v == gs[i]).length} item(ns)'),
+                            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                              IconButton(
+                                  tooltip: 'Subir',
+                                  icon: const Icon(Icons.arrow_upward, size: 18),
+                                  onPressed: i == 0 ? null : () => _mover(i, -1)),
+                              IconButton(
+                                  tooltip: 'Descer',
+                                  icon: const Icon(Icons.arrow_downward, size: 18),
+                                  onPressed: i == gs.length - 1 ? null : () => _mover(i, 1)),
+                              IconButton(
+                                  tooltip: 'Renomear',
+                                  icon: const Icon(Icons.edit_outlined, size: 18),
+                                  onPressed: () => _renomear(i)),
+                              IconButton(
+                                  tooltip: 'Apagar o grupo (os itens voltam para "Sem grupo")',
+                                  icon: const Icon(Icons.delete_outline, size: 18),
+                                  onPressed: () => _apagar(i)),
+                            ]),
+                          ),
+                      ]),
+                    ),
+                  const Divider(),
+                  Row(children: [
+                    Text('Classificação', style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        style: const TextStyle(fontSize: 13),
+                        decoration: const InputDecoration(
+                            isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Filtrar itens…'),
+                        onChanged: (v) => setState(() => filtro = v.trim()),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: ListView(children: [
+                      for (final e in itens)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(children: [
+                            Expanded(child: Text(e.$2, overflow: TextOverflow.ellipsis)),
+                            const SizedBox(width: 8),
+                            DropdownButton<String>(
+                              value: gs.contains(grupoDe[e.$1]) ? grupoDe[e.$1] : '',
+                              isDense: true,
+                              items: [
+                                DropdownMenuItem(
+                                    value: '', child: Text('Sem grupo', style: TextStyle(color: cs.onSurfaceVariant))),
+                                ...gs.map((g) => DropdownMenuItem(value: g, child: Text(g))),
+                              ],
+                              onChanged: gs.isEmpty
+                                  ? null
+                                  : (v) => setState(() {
+                                        if (v == null || v.isEmpty) {
+                                          grupoDe.remove(e.$1);
+                                        } else {
+                                          grupoDe[e.$1] = v;
+                                        }
+                                      }),
+                            ),
+                          ]),
+                        ),
+                    ]),
+                  ),
+                ],
+              ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(
+            onPressed: gs == null || salvando ? null : _salvar,
+            child: Text(salvando ? 'Gravando…' : 'Gravar')),
       ],
     );
   }
