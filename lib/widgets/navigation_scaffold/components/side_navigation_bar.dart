@@ -241,13 +241,8 @@ class _PlexTopBar extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           const _VideoaulasBrand(),
-          const SizedBox(width: 12),
-          IconButton(
-            tooltip: 'Voltar',
-            onPressed: () => context.router.maybePop(),
-            icon: Icon(Icons.arrow_back_rounded, color: cs.onSurface),
-          ),
-          const SizedBox(width: 8),
+          // videoaulas.online: o "voltar" fica no titulo de cada tela (curso, playlist, detalhes)
+          const SizedBox(width: 20),
           SizedBox(width: (width * 0.34).clamp(200.0, 480.0), child: _PlexSearchPill(fallback: searchFallback)),
           const Spacer(),
           // videoaulas.online: configuracoes (engrenagem) e usuario no canto superior direito

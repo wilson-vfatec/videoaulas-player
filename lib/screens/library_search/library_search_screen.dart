@@ -687,6 +687,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                           ),
                         if (libraryRoot != null)
                           SliverToBoxAdapter(child: UltimaAulaBanner(parentId: libraryRoot.id)),
+                        if (libraryRoot != null)
+                          SliverToBoxAdapter(child: ExibidosPorUltimoRow(parentId: libraryRoot.id)),
                         if (showPlexRows)
                           PlexLibraryRows(parentId: libraryRoot.id, libraryName: libraryRoot.name)
                         else ...[
