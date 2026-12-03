@@ -1211,11 +1211,6 @@ List<ItemAction> acoesColecao(BuildContext context, WidgetRef ref, RaizBib r) =>
         },
       ),
       ItemActionButton(
-        label: const Text('Mudar de grupo…'),
-        icon: const Icon(Icons.drive_file_move_outline),
-        action: () => mudarDeGrupo(context, ref, secao: 'biblioteca', chave: r.pasta, nome: r.nome),
-      ),
-      ItemActionButton(
         label: const Text('Excluir'),
         icon: const Icon(Icons.delete_outline),
         action: () async {
