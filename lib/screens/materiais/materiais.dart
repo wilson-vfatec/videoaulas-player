@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart' as ul;
 import 'package:web/web.dart' as web;
 import 'dart:ui_web' as ui_web;
 
+import 'package:fladder/screens/dashboard/top10_row.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 
 import 'package:fladder/providers/user_provider.dart';
@@ -1933,6 +1934,8 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
         Text('PDFs e materiais que não estão ligados a uma videoaula. Clique para ler aqui mesmo.',
             style: TextStyle(color: cs.onSurfaceVariant)),
         const SizedBox(height: 20),
+        // videoaulas.online: os 10 ultimos PDFs abertos no topo (a mesma fileira do "Continuar lendo")
+        if (buscaTexto.isEmpty) const ContinuarLendoRow(padding: EdgeInsets.zero, rotulo: 'Lidos por último'),
         if (buscaTexto.isNotEmpty) ...secaoBuscaPdf(context, ref, buscaTexto),
         // temas
         if (buscaTexto.isEmpty && temas.isNotEmpty) ...[
