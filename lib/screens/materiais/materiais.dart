@@ -2081,6 +2081,9 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
         Text('PDFs e materiais que não estão ligados a uma videoaula. Clique para ler aqui mesmo.',
             style: TextStyle(color: cs.onSurfaceVariant)),
         const SizedBox(height: 20),
+        // videoaulas.online: destaque do ultimo PDF lido nesta colecao (o mesmo das colecoes de video)
+        if (buscaTexto.isEmpty && !verFavoritos && !verExcluidos)
+          _DestaqueLeitura(raiz: raiz, colecao: dados.value ?? const {}),
         // videoaulas.online: os 10 ultimos PDFs abertos no topo (a mesma fileira do "Continuar lendo")
         if (buscaTexto.isEmpty) const ContinuarLendoRow(padding: EdgeInsets.zero, rotulo: 'Lidos por último'),
         if (buscaTexto.isNotEmpty) ...secaoBuscaPdf(context, ref, buscaTexto),
@@ -2458,6 +2461,101 @@ class _NovaBibliotecaState extends ConsumerState<_NovaBiblioteca> {
           child: Text(salvando ? 'Criando…' : 'Criar com a pasta "${partes.isEmpty ? '' : partes.last}"'),
         ),
       ],
+    );
+  }
+}
+
+
+/// videoaulas.online: quadro no topo da colecao com o ultimo PDF lido nela (pagina onde parou + barra de
+/// leitura); se nada foi lido ainda, sugere o primeiro PDF da colecao.
+class _DestaqueLeitura extends ConsumerWidget {
+  final String raiz;
+  final Map<String, List<Material_>> colecao;
+  const _DestaqueLeitura({required this.raiz, required this.colecao});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
+    final lidos = (ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio).lidos;
+    final local = ref.watch(paginasLidasProvider);
+    String dec(String r) {
+      try {
+        return Uri.decodeComponent(r);
+      } catch (_) {
+        return r;
+      }
+    }
+
+    bool daColecao(Material_ m) => dec(m.rel).startsWith('$raiz/');
+    // o lido agora neste aparelho vem na frente (o mapa local esta na ordem de leitura)
+    final ordemLocal = local.keys.toList().reversed.toList();
+    final candidatos = [
+      for (final r in ordemLocal) ...lidos.where((m) => m.rel == r),
+      ...lidos.where((m) => !local.containsKey(m.rel)),
+    ];
+    var m = candidatos.where((x) => x.tipo == 'pdf' && daColecao(x)).firstOrNull;
+    final inicio = m == null;
+    m ??= colecao.values.expand((l) => l).where((x) => x.tipo == 'pdf').firstOrNull;
+    if (m == null) return const SizedBox.shrink();
+    final pg = local[m.rel] ?? m.pagina;
+    final prog = !inicio && m.paginas > 0 && pg > 0 ? (pg / m.paginas).clamp(0.0, 1.0).toDouble() : null;
+    final item = m;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainer,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: cs.outlineVariant),
+        ),
+        child: Row(children: [
+          // capa na pagina onde parou (a 1a se ainda nao leu)
+          InkWell(
+            onTap: () => abrirMaterial(item, context, ref),
+            child: SizedBox(
+              width: 135,
+              height: 180,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: Stack(fit: StackFit.expand, children: [
+                  Container(color: cs.surfaceContainerHighest),
+                  const Center(child: Icon(Icons.picture_as_pdf_outlined, size: 48, color: Color(0xFFE5534B))),
+                  if (item.miniatura != null) CapaPdf(pg > 1 ? '${item.miniatura!}&p=$pg' : item.miniatura!),
+                  if (prog != null)
+                    Align(
+                      alignment: Alignment.bottomCenter,
+                      child: LinearProgressIndicator(value: prog, minHeight: 4),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                if (inicio) Text('Comece por aqui', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
+                Text(item.nome, style: Theme.of(context).textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (prog != null) ...[
+                  Text('Página $pg de ${item.paginas}', style: TextStyle(color: cs.onSurfaceVariant)),
+                  SizedBox(width: 260, child: LinearProgressIndicator(value: prog, minHeight: 4)),
+                ] else
+                  Text(item.tamanhoTxt, style: TextStyle(color: cs.onSurfaceVariant)),
+                const SizedBox(height: 6),
+                FilledButton.icon(
+                  onPressed: () => abrirMaterial(item, context, ref),
+                  icon: const Icon(Icons.menu_book_rounded),
+                  label: Text(inicio ? 'Começar a leitura' : 'Continuar lendo'),
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }
