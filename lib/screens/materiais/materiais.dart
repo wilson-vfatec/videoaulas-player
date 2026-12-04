@@ -2087,8 +2087,6 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
         // videoaulas.online: destaque do ultimo PDF lido nesta colecao (o mesmo das colecoes de video)
         if (buscaTexto.isEmpty && !verFavoritos && !verExcluidos)
           _DestaqueLeitura(raiz: raiz, colecao: dados.value ?? const {}),
-        // videoaulas.online: os 10 ultimos PDFs abertos no topo (a mesma fileira do "Continuar lendo")
-        if (buscaTexto.isEmpty) const ContinuarLendoRow(padding: EdgeInsets.zero, rotulo: 'Lidos por último'),
         if (buscaTexto.isNotEmpty) ...secaoBuscaPdf(context, ref, buscaTexto),
         // temas
         if (buscaTexto.isEmpty && temas.isNotEmpty) ...[
