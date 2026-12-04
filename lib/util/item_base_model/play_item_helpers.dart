@@ -885,11 +885,14 @@ class _LoadIndicatorCancelable extends StatelessWidget {
                 spacing: 16,
                 children: [
                   if (item != null)
-                    Flexible(
+                    // videoaulas.online: capa com tamanho fixo (menor no celular); com Flexible ela ocupava
+                    // quase tudo e o texto "Carregando" ficava espremido, uma silaba por linha
+                    SizedBox(
+                      height: MediaQuery.sizeOf(context).width < 600 ? 110 : 175,
+                      width: (MediaQuery.sizeOf(context).width < 600 ? 110 : 175) * 0.7,
                       child: Container(
                         decoration: FladderTheme.defaultPosterDecoration,
                         clipBehavior: Clip.hardEdge,
-                        height: 175,
                         child: AspectRatio(
                           aspectRatio: 0.7,
                           child: SquareProgressIndicator(

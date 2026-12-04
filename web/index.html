@@ -33,6 +33,9 @@
 
   <title>videoaulas.online</title>
   <link rel="manifest" href="manifest.json">
+  <!-- videoaulas.online: o toque no video vai para o app (mostrar/esconder os controles); sem isso o
+       elemento <video> do navegador ficava com o toque e no celular os controles nao apareciam -->
+  <style>video { pointer-events: none; }</style>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

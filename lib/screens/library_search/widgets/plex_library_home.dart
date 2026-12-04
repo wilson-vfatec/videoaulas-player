@@ -308,7 +308,8 @@ final ultimaAulaProvider = FutureProvider.autoDispose.family<OndeParou?, String>
         parentId: parentId,
         recursive: true,
         includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
-        sortBy: [ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname],
+        // curso com modulos (series): primeiro o modulo pela ordem do nome ("01 - Modulo I"...)
+        sortBy: [ItemSortBy.seriessortname, ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname],
         limit: 1,
         enableUserData: true,
         enableImageTypes: [ImageType.primary, ImageType.thumb],
@@ -427,12 +428,12 @@ class UltimaAulaBanner extends ConsumerWidget {
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: cs.outlineVariant),
         ),
-        child: Row(
-          children: [
-            SizedBox(width: 320, child: _PlexCard(item: item, width: 320)),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
+        // videoaulas.online: no celular a capa fica em cima e o texto embaixo (lado a lado o texto
+        // ficava numa coluna estreita, uma letra por linha, e o quadro esticava)
+        child: LayoutBuilder(builder: (context, c) {
+          final estreito = c.maxWidth < 560;
+          final capaW = estreito ? c.maxWidth : 320.0;
+          final texto = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
@@ -459,10 +460,12 @@ class UltimaAulaBanner extends ConsumerWidget {
                             : 'Continuar de onde parou'),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
+              );
+          final capa = SizedBox(width: capaW, child: _PlexCard(item: item, width: capaW));
+          return estreito
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: [capa, texto])
+              : Row(children: [capa, const SizedBox(width: 20), Expanded(child: texto)]);
+        }),
       ),
     );
   }

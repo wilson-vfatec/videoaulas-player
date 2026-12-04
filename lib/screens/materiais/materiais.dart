@@ -1008,10 +1008,16 @@ List<Widget> menuAgrupado(
     final k = 'g_${secao}_${n.caminho}';
     final rec = ref.watch(menuRecolhidoProvider(k));
     // colecoes do proprio grupo antes das subpastas: assim nao parecem estar dentro da subpasta de cima
-    final normais = [
-      ...n.itens.map((c) => item(n.caminho, c)),
-      ...n.filhos.where(mostra).map(desenhar),
-    ];
+    // grupo com uma unica videoaula que tem PDFs: "Videoaulas" e "PDF" ficam direto no grupo
+    // (sem a pasta repetida com o nome do curso dentro dele)
+    final unico = n.filhos.where(mostra).isEmpty && n.itens.length == 1 ? n.itens.first : null;
+    final pUnico = unico == null ? null : pdfs[unico];
+    final normais = unico != null && pUnico != null && pUnico.isNotEmpty && pastaItem[unico] != null
+        ? [pastaItem[unico]!.$2, ...pUnico]
+        : [
+            ...n.itens.map((c) => item(n.caminho, c)),
+            ...n.filhos.where(mostra).map(desenhar),
+          ];
     final p = pdfs['g:${n.caminho}'];
     return _ArvoreGrupo(
       secao: secao,
