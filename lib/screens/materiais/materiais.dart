@@ -2537,6 +2537,7 @@ class _DestaqueLeitura extends ConsumerWidget {
     final outros = ContinuarLendoRow(
       padding: EdgeInsets.zero,
       rotulo: 'Lidos por último nesta coleção',
+      compacto: true,
       filtro: (x) => x.rel != item.rel && daColecao(x),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

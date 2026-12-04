@@ -209,10 +209,16 @@ class Top10Row extends ConsumerWidget {
 /// Continuar lendo: os ultimos PDFs abertos no leitor (numerados como o "Continuar assistindo").
 class ContinuarLendoRow extends ConsumerWidget {
   static const _capaW = 165.0, _capaH = 220.0, _rodapeH = 52.0; // proporcao 0,75 dos cartoes da Biblioteca
+  // videoaulas.online: versao menor (fileira da Biblioteca abaixo do destaque)
+  double get _cw => compacto ? 105.0 : _capaW;
+  double get _ch => compacto ? 140.0 : _capaH;
+  double get _rh => compacto ? 46.0 : _rodapeH;
   final EdgeInsets padding;
   final String rotulo; // videoaulas.online: na Biblioteca vira "Lidos por último"
   final bool Function(Material_ m)? filtro; // so os PDFs da colecao aberta (Biblioteca)
-  const ContinuarLendoRow({required this.padding, this.rotulo = 'Continuar lendo', this.filtro, super.key});
+  final bool compacto;
+  const ContinuarLendoRow(
+      {required this.padding, this.rotulo = 'Continuar lendo', this.filtro, this.compacto = false, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -230,7 +236,7 @@ class ContinuarLendoRow extends ConsumerWidget {
       child: HorizontalList<Material_>(
         label: rotulo,
         items: itens,
-        height: CartaoNumerado.alturaPara(_capaH, _rodapeH),
+        height: CartaoNumerado.alturaPara(_ch, _rh),
         contentPadding: padding,
         itemBuilder: (context, i) {
           final m = itens[i];
@@ -238,9 +244,9 @@ class ContinuarLendoRow extends ConsumerWidget {
             position: i + 1,
             titulo: m.nome,
             // mesmo cartao da Biblioteca de PDFs: capa em pe inteira, nome e tamanho embaixo
-            thumbW: _capaW,
-            thumbH: _capaH,
-            rodapeH: _rodapeH,
+            thumbW: _cw,
+            thumbH: _ch,
+            rodapeH: _rh,
             rodape: Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Column(
