@@ -70,7 +70,9 @@ class SideNavigationButtons extends ConsumerWidget {
               ? PopupMenuButton<String>(
                   tooltip: 'Opções',
                   icon: const Icon(Icons.more_horiz, size: 18),
-                  onSelected: (v) => v == 'novogrupo'
+                  onSelected: (v) => v == 'expandir' || v == 'recolher'
+                      ? menuExpandirTudo(ref, 'videoaulas', v == 'expandir')
+                      : v == 'novogrupo'
                       ? novoSubgrupo(context, ref, 'videoaulas', '')
                       : v == 'grupos'
                       ? gerenciarGrupos(context, ref,
@@ -82,6 +84,9 @@ class SideNavigationButtons extends ConsumerWidget {
                               .toList())
                       : novaBiblioteca(context, ref, aoCriar: () => ref.read(viewsProvider.notifier).fetchViews()),
                   itemBuilder: (_) => const [
+                    itemExpandirTudo,
+                    itemRecolherTudo,
+                    PopupMenuDivider(),
                     PopupMenuItem(
                         value: 'nova',
                         child: ListTile(

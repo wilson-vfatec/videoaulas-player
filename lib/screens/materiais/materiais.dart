@@ -575,6 +575,28 @@ void alternarMenuRecolhido(WidgetRef ref, String k) {
   ref.read(menuRecolhidoProvider(k).notifier).state = v;
 }
 
+/// Expandir tudo / Recolher tudo: abre ou fecha todas as pastas (e subpastas) de uma secao do menu.
+void menuExpandirTudo(WidgetRef ref, String secao, bool abrir) {
+  final grupos = ref.read(menuGruposProvider).value?[secao] ?? const <GrupoMenu>[];
+  final caminhos = <String>{};
+  for (final g in grupos) {
+    final partes = g.nome.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+    for (var i = 1; i <= partes.length; i++) {
+      caminhos.add(partes.sublist(0, i).join('/'));
+    }
+  }
+  for (final c in caminhos) {
+    ref.read(menuRecolhidoProvider('g_${secao}_$c').notifier).state = !abrir;
+  }
+  // abrir tudo tambem abre a propria secao
+  if (abrir && ref.read(menuRecolhidoProvider(secao))) alternarMenuRecolhido(ref, secao);
+}
+
+const itemExpandirTudo = PopupMenuItem<String>(
+    value: 'expandir', child: ListTile(dense: true, leading: Icon(Icons.unfold_more), title: Text('Expandir tudo')));
+const itemRecolherTudo = PopupMenuItem<String>(
+    value: 'recolher', child: ListTile(dense: true, leading: Icon(Icons.unfold_less), title: Text('Recolher tudo')));
+
 /// Colecao da Biblioteca: uma pasta do NAS com o nome que aparece no menu.
 class RaizBib {
   final String pasta;
@@ -639,6 +661,7 @@ Widget menuColecoes(BuildContext context, WidgetRef ref) => PopupMenuButton<Stri
       tooltip: 'Coleções da Biblioteca',
       icon: const Icon(Icons.more_horiz, size: 18),
       onSelected: (v) {
+        if (v == 'expandir' || v == 'recolher') menuExpandirTudo(ref, 'biblioteca', v == 'expandir');
         if (v == 'add') adicionarColecao(context, ref);
         if (v == 'ger') gerenciarColecoes(context, ref);
         if (v == 'novo') novoSubgrupo(context, ref, 'biblioteca', '');
@@ -649,6 +672,9 @@ Widget menuColecoes(BuildContext context, WidgetRef ref) => PopupMenuButton<Stri
         }
       },
       itemBuilder: (_) => const [
+        itemExpandirTudo,
+        itemRecolherTudo,
+        PopupMenuDivider(),
         PopupMenuItem(
             value: 'add',
             child: ListTile(dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Adicionar coleção…'))),
