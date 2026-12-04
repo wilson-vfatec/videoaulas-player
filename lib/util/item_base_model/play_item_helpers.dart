@@ -605,12 +605,28 @@ Future<void> _playInstantMix(
 /// videoaulas.online: no celular a aula abre em tela cheia (pedido feito no toque, que o navegador aceita)
 void telaCheiaNoCelular(BuildContext context) {
   if (!kIsWeb) return;
-  if (AdaptiveLayout.viewSizeOf(context) != ViewSize.phone) return;
+  // celular pelo lado menor da tela (deitado ele contava como "tablet" e nao entrava em tela cheia)
+  if (MediaQuery.sizeOf(context).shortestSide >= 600) return;
   try {
     if (web.document.fullscreenElement == null) {
-      web.document.documentElement?.requestFullscreen().toDart.then((_) => liberarRotacao()).catchError((_) {});
+      web.document.documentElement?.requestFullscreen().toDart.then((_) => girarParaPaisagem()).catchError((_) {});
+    } else {
+      girarParaPaisagem();
     }
   } catch (_) {}
+}
+
+/// videoaulas.online: no celular a aula ja abre deitada, ocupando a tela toda (como o YouTube);
+/// a trava acaba sozinha quando sai da tela cheia. Se o navegador nao deixar, so libera a rotacao.
+void girarParaPaisagem() {
+  try {
+    web.window.screen.orientation.lock('landscape').toDart.catchError((_) {
+      liberarRotacao();
+      return null;
+    });
+  } catch (_) {
+    liberarRotacao();
+  }
 }
 
 /// videoaulas.online: em tela cheia o video gira junto com o celular (o app instalado ficava preso em retrato)

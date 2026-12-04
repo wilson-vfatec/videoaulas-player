@@ -404,7 +404,7 @@ class _CartaoNumeradoState extends State<CartaoNumerado> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: SizedBox(
-          width: numW - sobreposicao + thumbW + 44, // 44 = espaco ate o proximo numero
+          width: numW - sobreposicao + thumbW + 20, // 20 = espaco ate o proximo numero (mais junto, sem colar)
           height: alturaItem,
           child: Stack(
             clipBehavior: Clip.none,

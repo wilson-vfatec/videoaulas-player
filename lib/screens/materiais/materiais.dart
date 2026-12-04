@@ -163,7 +163,7 @@ class CapaPdf extends StatelessWidget {
 class MaterialCard extends ConsumerStatefulWidget {
   final Material_ m;
   final double largura;
-  const MaterialCard(this.m, {this.largura = 170, super.key});
+  const MaterialCard(this.m, {this.largura = 130, super.key});
   @override
   ConsumerState<MaterialCard> createState() => _MaterialCardState();
 }
@@ -2157,7 +2157,7 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
             }
             // videoaulas.online: grupos pequenos ficam lado a lado quando cabem na largura; cada LINHA e um
             // item da lista (continua montando so o que esta visivel)
-            const cw = 184.0, gap = 32.0; // cartao 170 + espaco 14; distancia entre grupos
+            const cw = 144.0, gap = 32.0; // cartao 130 + espaco 14; distancia entre grupos
             Widget bloco(MapEntry<String, List<Material_>> e, double? w) => SizedBox(
                   width: w,
                   child: Column(

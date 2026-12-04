@@ -237,7 +237,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
               },
               SliverToBoxAdapter(child: ContinuarRow(padding: padding)),
-              SliverToBoxAdapter(child: ContinuarLendoRow(padding: padding)),
+              SliverToBoxAdapter(child: ContinuarLendoRow(padding: padding, compacto: true)),
               SliverToBoxAdapter(child: Top10Row(padding: padding)),
               SliverToBoxAdapter(child: ColecoesRows(padding: padding)),
               ...[
