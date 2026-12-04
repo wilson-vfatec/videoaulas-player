@@ -6,7 +6,7 @@
     "background_color": "#5B364D",
     "theme_color": "#5B364D",
     "description": "A simple cross-platform Jellyfin client.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

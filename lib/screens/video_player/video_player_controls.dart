@@ -38,6 +38,7 @@ import 'package:fladder/screens/video_player/components/video_player_subtitle_of
 import 'package:fladder/screens/video_player/components/video_player_volume_indicator.dart';
 import 'package:fladder/screens/video_player/components/video_progress_bar.dart';
 import 'package:fladder/screens/video_player/components/video_volume_slider.dart';
+import 'package:fladder/screens/video_player/video_player.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/duration_extensions.dart';
 import 'package:fladder/util/input_handler.dart';
@@ -404,11 +405,20 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     // videoaulas.online: botao Fechar aula sempre visivel no canto superior direito
                     Align(
                       alignment: Alignment.centerRight,
-                      child: Tooltip(
-                          message: 'Fechar aula',
-                          child: IconButton(
-                              onPressed: () => closePlayer(),
-                              icon: const Icon(Icons.close_rounded, size: 30, color: Colors.white))),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        // videoaulas.online: girar o video na mao (celular que nao gira a pagina sozinho)
+                        if (kIsWeb && MediaQuery.sizeOf(context).shortestSide < 600)
+                          Tooltip(
+                              message: 'Girar a tela',
+                              child: IconButton(
+                                  onPressed: () => girarVideoNaMao(ref),
+                                  icon: const Icon(Icons.screen_rotation_rounded, size: 26, color: Colors.white))),
+                        Tooltip(
+                            message: 'Fechar aula',
+                            child: IconButton(
+                                onPressed: () => closePlayer(),
+                                icon: const Icon(Icons.close_rounded, size: 30, color: Colors.white))),
+                      ]),
                     ),
                   ],
                 ),

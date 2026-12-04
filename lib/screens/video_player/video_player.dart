@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:js_interop';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:web/web.dart' as web;
 
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
@@ -18,6 +21,18 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/themes_data.dart';
 import 'package:fladder/widgets/shared/ambient_blur.dart';
 import 'package:fladder/widgets/shared/back_intent_dpad.dart';
+
+/// videoaulas.online: giro do video feito pelo app (quartos de volta no sentido horario: 0, 1 ou 3).
+/// Usado quando o celular nao gira a pagina (o navegador/app instalado fica em retrato): o sensor
+/// de inclinacao do aparelho deita o video sozinho, e o botao "Girar a tela" faz na mao.
+final giroVideoProvider = StateProvider<int>((ref) => 0);
+final giroManualProvider = StateProvider<bool>((ref) => false);
+
+void girarVideoNaMao(WidgetRef ref) {
+  final atual = ref.read(giroVideoProvider);
+  ref.read(giroManualProvider.notifier).state = true;
+  ref.read(giroVideoProvider.notifier).state = atual == 0 ? 1 : (atual == 1 ? 3 : 0);
+}
 
 class VideoPlayer extends ConsumerStatefulWidget {
   const VideoPlayer({super.key});
@@ -44,8 +59,29 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
     }
   }
 
+  web.EventListener? _sensor;
+
+  // celular deitado (pelo sensor) com a pagina ainda em retrato: deita o video pelo app
+  void _aoInclinar(web.Event e) {
+    if (!mounted || ref.read(giroManualProvider)) return;
+    final ev = e as web.DeviceOrientationEvent;
+    final beta = ev.beta, gamma = ev.gamma;
+    if (beta == null || gamma == null) return;
+    final retrato = MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width;
+    var giro = ref.read(giroVideoProvider);
+    if (!retrato) {
+      giro = 0; // o navegador ja girou a pagina
+    } else if (gamma.abs() > 55 && beta.abs() < 40) {
+      giro = gamma > 0 ? 3 : 1; // lado direito para baixo -> gira para a esquerda, e vice-versa
+    } else if (gamma.abs() < 25 && beta > 45) {
+      giro = 0; // em pe de novo
+    }
+    if (giro != ref.read(giroVideoProvider)) ref.read(giroVideoProvider.notifier).state = giro;
+  }
+
   @override
   void dispose() {
+    if (_sensor != null) web.window.removeEventListener('deviceorientation', _sensor);
     WidgetsBinding.instance.removeObserver(this);
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
@@ -55,7 +91,13 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (kIsWeb) {
+      _sensor = _aoInclinar.toJS;
+      web.window.addEventListener('deviceorientation', _sensor);
+    }
     Future.microtask(() {
+      ref.read(giroVideoProvider.notifier).state = 0;
+      ref.read(giroManualProvider.notifier).state = false;
       ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(state: VideoPlayerState.fullScreen));
       final orientations = ref.read(videoPlayerSettingsProvider.select((value) => value.allowedOrientations));
       SystemChrome.setPreferredOrientations(
@@ -109,8 +151,11 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
             ),
           );
 
+    final giro = kIsWeb ? ref.watch(giroVideoProvider) : 0;
     return BackIntentDpad(
-      child: Material(
+      child: RotatedBox(
+       quarterTurns: giro,
+       child: Material(
         color: Colors.black,
         child: Theme(
           data: ThemesData.of(context).dark,
@@ -154,6 +199,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
             ),
           ),
         ),
+       ),
       ),
     );
   }
