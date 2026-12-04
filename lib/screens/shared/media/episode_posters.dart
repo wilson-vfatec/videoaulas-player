@@ -408,7 +408,7 @@ class EpisodePoster extends ConsumerWidget {
                         const StatusCard(
                           color: Colors.red,
                           child: Icon(
-                            Icons.favorite_rounded,
+                            Icons.star_rounded,
                           ),
                         ),
                       if (episode.userData.played)

@@ -114,8 +114,8 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                             .setAsFavorite(!(episodeDetails.userData.isFavourite), episodeDetails.id);
                       },
                       selected: episodeDetails.userData.isFavourite,
-                      selectedIcon: IconsaxPlusBold.heart,
-                      icon: IconsaxPlusLinear.heart,
+                      selectedIcon: IconsaxPlusBold.star,
+                      icon: IconsaxPlusLinear.star,
                     ),
                     SelectableIconButton(
                       onPressed: () async {

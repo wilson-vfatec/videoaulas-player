@@ -64,7 +64,7 @@ class FavouriteOverlay extends StatelessWidget {
         StatusCard(
           color: Colors.red,
           child: Icon(
-            IconsaxPlusBold.heart,
+            IconsaxPlusBold.star,
             size: 21,
             color: Colors.red,
           ),

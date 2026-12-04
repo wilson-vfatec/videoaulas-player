@@ -534,7 +534,7 @@ class _TrackListItemState extends ConsumerState<_TrackListItem> {
                                     child: Transform.translate(
                                       offset: const Offset(6, -6),
                                       child: Icon(
-                                        IconsaxPlusBold.heart,
+                                        IconsaxPlusBold.star,
                                         color: Theme.of(context).colorScheme.primary,
                                       ),
                                     ),

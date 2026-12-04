@@ -341,8 +341,8 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> with Widg
               child: AnimatedVisibilityIcon(
                 key: Key(currentPhoto.id),
                 isFilled: currentPhoto.userData.isFavourite,
-                filledIcon: IconsaxPlusBold.heart,
-                outlinedIcon: IconsaxPlusLinear.heart,
+                filledIcon: IconsaxPlusBold.star,
+                outlinedIcon: IconsaxPlusLinear.star,
               ),
             ),
           ),

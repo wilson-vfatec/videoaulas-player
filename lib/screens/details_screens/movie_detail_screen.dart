@@ -104,8 +104,8 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                         await ref.read(userProvider.notifier).setAsFavorite(!details.userData.isFavourite, details.id);
                       },
                       selected: details.userData.isFavourite,
-                      selectedIcon: IconsaxPlusBold.heart,
-                      icon: IconsaxPlusLinear.heart,
+                      selectedIcon: IconsaxPlusBold.star,
+                      icon: IconsaxPlusLinear.star,
                     ),
                     SelectableIconButton(
                       onPressed: () async {

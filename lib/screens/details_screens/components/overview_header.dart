@@ -436,7 +436,7 @@ class MetadataLabels extends StatelessWidget {
           ),
         if (favourite != null)
           SimpleLabel(
-            icon: favourite == true ? IconsaxPlusBold.heart : IconsaxPlusLinear.heart,
+            icon: favourite == true ? IconsaxPlusBold.star : IconsaxPlusLinear.star,
             color: Theme.of(context).colorScheme.error,
             iconColor: Theme.of(context).colorScheme.onError,
           ),

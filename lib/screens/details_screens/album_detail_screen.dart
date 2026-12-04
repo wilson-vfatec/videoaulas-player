@@ -271,8 +271,8 @@ class _AlbumDetailScreenState extends ConsumerState<AlbumDetailScreen> {
                                                 .setAsFavorite(!isFavourite, album?.id ?? "");
                                           },
                                           selected: isFavourite,
-                                          selectedIcon: IconsaxPlusBold.heart,
-                                          icon: IconsaxPlusLinear.heart,
+                                          selectedIcon: IconsaxPlusBold.star,
+                                          icon: IconsaxPlusLinear.star,
                                         ),
                                       ],
                                     ),

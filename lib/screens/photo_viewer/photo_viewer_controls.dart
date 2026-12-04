@@ -239,7 +239,7 @@ class _PhotoViewerControllsState extends ConsumerState<PhotoViewerControls> with
                                 onPressed: markAsFavourite,
                                 selected: false,
                                 icon:
-                                    widget.photo.userData.isFavourite ? IconsaxPlusBold.heart : IconsaxPlusLinear.heart,
+                                    widget.photo.userData.isFavourite ? IconsaxPlusBold.star : IconsaxPlusLinear.star,
                                 backgroundColor: Theme.of(context)
                                     .colorScheme
                                     .onPrimary

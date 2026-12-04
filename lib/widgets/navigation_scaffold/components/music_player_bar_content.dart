@@ -204,8 +204,8 @@ class MusicFloatingPlayerBarContent extends ConsumerWidget {
                           iconSize: 32,
                           color: item.userData.isFavourite ? Colors.red : null,
                           icon: item.userData.isFavourite
-                              ? const Icon(IconsaxPlusBold.heart)
-                              : const Icon(IconsaxPlusLinear.heart),
+                              ? const Icon(IconsaxPlusBold.star)
+                              : const Icon(IconsaxPlusLinear.star),
                         ),
                         IconButton.filledTonal(
                           onPressed: () => ref.read(videoPlayerProvider).playOrPause(),

@@ -91,8 +91,8 @@ class _ChannelDetailScreenState extends ConsumerState<ChannelDetailScreen> {
                                     .setAsFavorite(!channel.userData.isFavourite, channel.id);
                               },
                               selected: channel.userData.isFavourite,
-                              selectedIcon: IconsaxPlusBold.heart,
-                              icon: IconsaxPlusLinear.heart,
+                              selectedIcon: IconsaxPlusBold.star,
+                              icon: IconsaxPlusLinear.star,
                             ),
                             SelectableIconButton(
                               onPressed: () async {

@@ -38,13 +38,13 @@ enum LibraryViewType {
 
   IconData get icon => switch (this) {
         LibraryViewType.recommended => IconsaxPlusLinear.star,
-        LibraryViewType.favourites => IconsaxPlusLinear.heart,
+        LibraryViewType.favourites => IconsaxPlusLinear.star,
         LibraryViewType.genres => IconsaxPlusLinear.hierarchy_3,
       };
 
   IconData get iconSelected => switch (this) {
         LibraryViewType.recommended => IconsaxPlusBold.star,
-        LibraryViewType.favourites => IconsaxPlusBold.heart,
+        LibraryViewType.favourites => IconsaxPlusBold.star,
         LibraryViewType.genres => IconsaxPlusBold.hierarchy_3,
       };
 }

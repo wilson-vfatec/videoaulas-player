@@ -261,7 +261,7 @@ class _AudioPlayerFullScreenState extends ConsumerState<AudioPlayerFullScreen> {
             },
             iconSize: 32,
             icon: Icon(
-              isFavourite ? IconsaxPlusBold.heart : IconsaxPlusLinear.heart,
+              isFavourite ? IconsaxPlusBold.star : IconsaxPlusLinear.star,
               shadows: [
                 Shadow(
                   color: Theme.of(context).colorScheme.primary.withAlpha(125),

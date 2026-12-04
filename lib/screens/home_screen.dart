@@ -34,7 +34,7 @@ enum HomeTabs {
   IconData get icon => switch (this) {
         HomeTabs.dashboard => IconsaxPlusLinear.home_1,
         HomeTabs.library => IconsaxPlusLinear.book,
-        HomeTabs.favorites => IconsaxPlusLinear.heart,
+        HomeTabs.favorites => IconsaxPlusLinear.star,
         HomeTabs.seerr => IconsaxPlusLinear.discover_1,
         HomeTabs.sync => IconsaxPlusLinear.cloud,
       };
@@ -42,7 +42,7 @@ enum HomeTabs {
   IconData get selectedIcon => switch (this) {
         HomeTabs.dashboard => IconsaxPlusBold.home_1,
         HomeTabs.library => IconsaxPlusBold.book,
-        HomeTabs.favorites => IconsaxPlusBold.heart,
+        HomeTabs.favorites => IconsaxPlusBold.star,
         HomeTabs.seerr => IconsaxPlusBold.discover,
         HomeTabs.sync => IconsaxPlusBold.cloud,
       };
@@ -157,7 +157,7 @@ class HomeScreen extends ConsumerWidget {
                   title: context.localized.filter(0),
                   key: Key(e.name.capitalize()),
                   onPressed: () => context.router.navigate(LibrarySearchRoute(favourites: true)),
-                  child: const Icon(IconsaxPlusLinear.heart_search),
+                  child: const Icon(IconsaxPlusLinear.star),
                 ),
                 action: () => e.navigate(context),
               );

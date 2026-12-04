@@ -97,7 +97,7 @@ class _CurrentlyPlayingBarState extends ConsumerState<FloatingPlayerBar> {
         label: Text(isFavourite ? context.localized.removeAsFavorite : context.localized.addAsFavorite),
         icon: Icon(
           color: isFavourite ? Colors.red : null,
-          isFavourite ? IconsaxPlusBold.heart : IconsaxPlusLinear.heart,
+          isFavourite ? IconsaxPlusBold.star : IconsaxPlusLinear.star,
         ),
         action: () async {
           final result = (await ref.read(userProvider.notifier).setAsFavorite(

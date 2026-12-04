@@ -87,8 +87,8 @@ class _LibraryFilterChipsState extends ConsumerState<LibraryFilterChips> {
       ExpressiveButton(
         isSelected: favourites != null,
         icon: switch (favourites) {
-          true => const Icon(IconsaxPlusBold.heart),
-          false => const Icon(IconsaxPlusBold.heart_slash),
+          true => const Icon(IconsaxPlusBold.star),
+          false => const Icon(IconsaxPlusBold.star_slash),
           null => null,
         },
         label: Text(context.localized.favorites),

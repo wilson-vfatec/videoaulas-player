@@ -186,7 +186,7 @@ class PosterListItem extends ConsumerWidget {
                           ),
                       if (poster.userData.isFavourite)
                         const Icon(
-                          IconsaxPlusBold.heart,
+                          IconsaxPlusBold.star,
                           color: Colors.red,
                         ),
                       if (AdaptiveLayout.of(context).isDesktop)

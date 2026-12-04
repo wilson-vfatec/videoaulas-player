@@ -391,7 +391,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                   }
                 : null,
             label: Text(context.localized.addAsFavorite),
-            icon: const Icon(IconsaxPlusLinear.heart_add),
+            icon: const Icon(IconsaxPlusLinear.star),
           ),
           ItemActionButton(
             action: hasSelection
@@ -401,7 +401,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                   }
                 : null,
             label: Text(context.localized.removeAsFavorite),
-            icon: const Icon(IconsaxPlusLinear.heart_remove),
+            icon: const Icon(IconsaxPlusLinear.star_slash),
           ),
           ItemActionButton(
             action: hasSelection

@@ -278,7 +278,7 @@ class SideNavigationButtons extends ConsumerWidget {
                       CampoBuscaBiblioteca(abrirBiblioteca: () {
                         if (currentIndex != idxBiblioteca) destinations[idxBiblioteca].action?.call();
                       }),
-                      subitemBiblioteca(bibliotecaFavoritos, 'Favoritos', Icons.favorite_border, Icons.favorite),
+                      subitemBiblioteca(bibliotecaFavoritos, 'Favoritos', Icons.star_border, Icons.star),
                       // videoaulas.online: colecoes em arvore pelos grupos do menu ("⋯" > Grupos…)
                       ...menuAgrupado(
                         ref,
@@ -577,7 +577,7 @@ class LabelDivider extends StatelessWidget {
                     ),
             ),
           ),
-        if (shouldExpand && aoLado != null) aoLado!,
+        if (shouldExpand && aoLado != null && !recolhido) aoLado!, // so com a secao aberta
         const SizedBox(width: 8),
         Expanded(
           child: Divider(

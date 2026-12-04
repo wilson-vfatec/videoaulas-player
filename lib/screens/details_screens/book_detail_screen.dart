@@ -115,8 +115,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                                     .read(userProvider.notifier)
                                     .setAsFavorite(!details.parentModel!.userData.isFavourite, details.parentModel!.id),
                                 selected: details.parentModel!.userData.isFavourite,
-                                selectedIcon: IconsaxPlusBold.heart,
-                                icon: IconsaxPlusLinear.heart,
+                                selectedIcon: IconsaxPlusBold.star,
+                                icon: IconsaxPlusLinear.star,
                               )
                             else
                               SelectableIconButton(
@@ -124,8 +124,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                                     .read(userProvider.notifier)
                                     .setAsFavorite(!details.book!.userData.isFavourite, details.book!.id),
                                 selected: details.book!.userData.isFavourite,
-                                selectedIcon: IconsaxPlusBold.heart,
-                                icon: IconsaxPlusLinear.heart,
+                                selectedIcon: IconsaxPlusBold.star,
+                                icon: IconsaxPlusLinear.star,
                               ),
 
                             //This one toggles all books in a collection

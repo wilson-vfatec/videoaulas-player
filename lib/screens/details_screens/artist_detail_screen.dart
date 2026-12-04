@@ -133,8 +133,8 @@ class _ArtistDetailScreenState extends ConsumerState<ArtistDetailScreen> {
                       await ref.read(userProvider.notifier).setAsFavorite(!isFavourite, artist?.id ?? "");
                     },
                     selected: isFavourite,
-                    selectedIcon: IconsaxPlusBold.heart,
-                    icon: IconsaxPlusLinear.heart,
+                    selectedIcon: IconsaxPlusBold.star,
+                    icon: IconsaxPlusLinear.star,
                   ),
                 ],
               ),

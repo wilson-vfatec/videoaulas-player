@@ -228,7 +228,7 @@ class _MaterialCardState extends ConsumerState<MaterialCard> {
                             child: IconButton(
                               tooltip: fav ? 'Tirar dos favoritos' : 'Adicionar aos favoritos',
                               visualDensity: VisualDensity.compact,
-                              icon: Icon(fav ? Icons.favorite : Icons.favorite_border,
+                              icon: Icon(fav ? Icons.star : Icons.star_border,
                                   size: 18, color: fav ? cs.primary : Colors.white),
                               onPressed: () => meusMateriaisAcao(ref, fav ? 'desfavoritar' : 'favoritar', m),
                             ),
@@ -2178,7 +2178,7 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
         if (buscaTexto.isEmpty) ...[
         // as colecoes ficam no menu lateral (grupo Biblioteca); aqui so o nome da aberta
         Row(children: [
-          Icon(verFavoritos ? Icons.favorite : Icons.folder, size: 22, color: cs.primary),
+          Icon(verFavoritos ? Icons.star : Icons.folder, size: 22, color: cs.primary),
           const SizedBox(width: 8),
           Text(verFavoritos ? 'Favoritos (${meus.favoritos.length})' : nomeRaiz,
               style: Theme.of(context).textTheme.titleLarge),
@@ -2632,11 +2632,23 @@ class _DestaqueLeitura extends ConsumerWidget {
                 ] else
                   Text(item.tamanhoTxt, style: TextStyle(color: cs.onSurfaceVariant)),
                 const SizedBox(height: 6),
-                FilledButton.icon(
-                  onPressed: () => abrirMaterial(item, context, ref),
-                  icon: const Icon(Icons.menu_book_rounded),
-                  label: Text(inicio ? 'Começar a leitura' : 'Continuar lendo'),
-                ),
+                Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+                  FilledButton.icon(
+                    onPressed: () => abrirMaterial(item, context, ref),
+                    icon: const Icon(Icons.menu_book_rounded),
+                    label: Text(inicio ? 'Começar a leitura' : 'Continuar lendo'),
+                  ),
+                  // favoritar (estrela, como nos navegadores)
+                  Builder(builder: (_) {
+                    final fav = (ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio).favorito(item);
+                    return IconButton(
+                      tooltip: fav ? 'Tirar dos favoritos' : 'Adicionar aos favoritos',
+                      icon: Icon(fav ? Icons.star_rounded : Icons.star_border_rounded,
+                          size: 28, color: fav ? cs.primary : cs.onSurfaceVariant),
+                      onPressed: () => meusMateriaisAcao(ref, fav ? 'desfavoritar' : 'favoritar', item),
+                    );
+                  }),
+                ]),
               ],
             ),
           ),

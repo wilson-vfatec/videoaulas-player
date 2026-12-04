@@ -364,7 +364,7 @@ extension ItemBaseModelExtensions on ItemBaseModel {
       ],
       if (!exclude.contains(ItemActions.setFavorite))
         ItemActionButton(
-          icon: Icon(userData.isFavourite ? IconsaxPlusLinear.heart_remove : IconsaxPlusLinear.heart_add),
+          icon: Icon(userData.isFavourite ? IconsaxPlusLinear.star_slash : IconsaxPlusLinear.star),
           action: () async {
             try {
               final newData = await _trackPending(
