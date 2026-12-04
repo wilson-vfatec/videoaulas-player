@@ -592,10 +592,31 @@ void menuExpandirTudo(WidgetRef ref, String secao, bool abrir) {
   if (abrir && ref.read(menuRecolhidoProvider(secao))) alternarMenuRecolhido(ref, secao);
 }
 
-const itemExpandirTudo = PopupMenuItem<String>(
-    value: 'expandir', child: ListTile(dense: true, leading: Icon(Icons.unfold_more), title: Text('Expandir tudo')));
-const itemRecolherTudo = PopupMenuItem<String>(
-    value: 'recolher', child: ListTile(dense: true, leading: Icon(Icons.unfold_less), title: Text('Recolher tudo')));
+/// Botao ao lado de "Biblioteca"/"Videoaulas": recolhe tudo se alguma pasta estiver aberta; senao expande tudo.
+class BotaoExpandirTudo extends ConsumerWidget {
+  final String secao;
+  const BotaoExpandirTudo(this.secao, {super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final grupos = ref.watch(menuGruposProvider).value?[secao] ?? const <GrupoMenu>[];
+    if (grupos.isEmpty) return const SizedBox.shrink();
+    final algumAberto = grupos.any((g) {
+      final partes = g.nome.split('/').map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+      return partes.isNotEmpty && !ref.watch(menuRecolhidoProvider('g_${secao}_${partes.first}'));
+    });
+    final cor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75);
+    return IconButton(
+      tooltip: algumAberto ? 'Recolher tudo' : 'Expandir tudo',
+      visualDensity: VisualDensity.compact,
+      iconSize: 18,
+      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+      padding: EdgeInsets.zero,
+      icon: Icon(algumAberto ? Icons.unfold_less : Icons.unfold_more, color: cor),
+      onPressed: () => menuExpandirTudo(ref, secao, !algumAberto),
+    );
+  }
+}
 
 /// Colecao da Biblioteca: uma pasta do NAS com o nome que aparece no menu.
 class RaizBib {
@@ -661,7 +682,6 @@ Widget menuColecoes(BuildContext context, WidgetRef ref) => PopupMenuButton<Stri
       tooltip: 'Coleções da Biblioteca',
       icon: const Icon(Icons.more_horiz, size: 18),
       onSelected: (v) {
-        if (v == 'expandir' || v == 'recolher') menuExpandirTudo(ref, 'biblioteca', v == 'expandir');
         if (v == 'add') adicionarColecao(context, ref);
         if (v == 'ger') gerenciarColecoes(context, ref);
         if (v == 'novo') novoSubgrupo(context, ref, 'biblioteca', '');
@@ -672,9 +692,6 @@ Widget menuColecoes(BuildContext context, WidgetRef ref) => PopupMenuButton<Stri
         }
       },
       itemBuilder: (_) => const [
-        itemExpandirTudo,
-        itemRecolherTudo,
-        PopupMenuDivider(),
         PopupMenuItem(
             value: 'add',
             child: ListTile(dense: true, leading: Icon(Icons.create_new_folder_outlined), title: Text('Adicionar coleção…'))),

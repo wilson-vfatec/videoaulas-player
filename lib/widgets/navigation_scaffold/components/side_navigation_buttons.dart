@@ -65,14 +65,13 @@ class SideNavigationButtons extends ConsumerWidget {
           shouldExpand: shouldExpand,
           recolhido: ref.watch(menuRecolhidoProvider('videoaulas')),
           aoAlternar: () => alternarMenuRecolhido(ref, 'videoaulas'),
+          aoLado: const BotaoExpandirTudo('videoaulas'),
           // videoaulas.online: "..." para criar biblioteca a partir de uma pasta do NAS
           action: ref.watch(userProvider)?.policy?.isAdministrator == true
               ? PopupMenuButton<String>(
                   tooltip: 'Opções',
                   icon: const Icon(Icons.more_horiz, size: 18),
-                  onSelected: (v) => v == 'expandir' || v == 'recolher'
-                      ? menuExpandirTudo(ref, 'videoaulas', v == 'expandir')
-                      : v == 'novogrupo'
+                  onSelected: (v) => v == 'novogrupo'
                       ? novoSubgrupo(context, ref, 'videoaulas', '')
                       : v == 'grupos'
                       ? gerenciarGrupos(context, ref,
@@ -84,9 +83,6 @@ class SideNavigationButtons extends ConsumerWidget {
                               .toList())
                       : novaBiblioteca(context, ref, aoCriar: () => ref.read(viewsProvider.notifier).fetchViews()),
                   itemBuilder: (_) => const [
-                    itemExpandirTudo,
-                    itemRecolherTudo,
-                    PopupMenuDivider(),
                     PopupMenuItem(
                         value: 'nova',
                         child: ListTile(
@@ -273,6 +269,7 @@ class SideNavigationButtons extends ConsumerWidget {
                       shouldExpand: shouldExpand,
                       recolhido: recBiblioteca,
                       aoAlternar: () => alternarMenuRecolhido(ref, 'biblioteca'),
+                      aoLado: const BotaoExpandirTudo('biblioteca'),
                       // videoaulas.online: "..." para adicionar, renomear, ordenar e tirar colecoes (so admin)
                       action: adminBib ? menuColecoes(context, ref) : null,
                     ),
@@ -538,8 +535,10 @@ class LabelDivider extends StatelessWidget {
   // videoaulas.online: grupo do menu com seta de expandir/recolher
   final bool recolhido;
   final VoidCallback? aoAlternar;
+  final Widget? aoLado; // videoaulas.online: botao Expandir/Recolher tudo logo depois do nome
 
   const LabelDivider({
+    this.aoLado,
     required this.label,
     this.action,
     required this.shouldExpand,
@@ -578,6 +577,7 @@ class LabelDivider extends StatelessWidget {
                     ),
             ),
           ),
+        if (shouldExpand && aoLado != null) aoLado!,
         const SizedBox(width: 8),
         Expanded(
           child: Divider(
