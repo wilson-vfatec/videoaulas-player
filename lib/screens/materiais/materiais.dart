@@ -1007,9 +1007,10 @@ List<Widget> menuAgrupado(
   Widget desenhar(_NoGrupo n) {
     final k = 'g_${secao}_${n.caminho}';
     final rec = ref.watch(menuRecolhidoProvider(k));
+    // colecoes do proprio grupo antes das subpastas: assim nao parecem estar dentro da subpasta de cima
     final normais = [
-      ...n.filhos.where(mostra).map(desenhar),
       ...n.itens.map((c) => item(n.caminho, c)),
+      ...n.filhos.where(mostra).map(desenhar),
     ];
     final p = pdfs['g:${n.caminho}'];
     return _ArvoreGrupo(
