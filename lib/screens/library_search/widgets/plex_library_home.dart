@@ -339,6 +339,65 @@ final ultimaAulaProvider = FutureProvider.autoDispose.family<OndeParou?, String>
   }
 });
 
+/// videoaulas.online: aulas da colecao assistidas por ultimo (mais recente primeiro), para a fileira
+/// abaixo do destaque.
+final assistidosColecaoProvider = FutureProvider.autoDispose.family<List<ItemBaseModel>, String>((ref, parentId) async {
+  ref.watch(dashboardProvider.select((s) => s.resumeVideo)); // recarrega quando o player fecha
+  try {
+    final api = ref.read(jellyApiProvider);
+    final r = await api.api.usersUserIdItemsGet(
+      userId: api.account?.id,
+      parentId: parentId,
+      recursive: true,
+      includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
+      sortBy: [ItemSortBy.dateplayed],
+      sortOrder: [SortOrder.descending],
+      limit: 20,
+      enableUserData: true,
+      enableImageTypes: [ImageType.primary, ImageType.thumb],
+      imageTypeLimit: 1,
+    );
+    return (r.body?.items ?? [])
+        .map((e) => ItemBaseModel.fromBaseDto(e, ref))
+        .where((e) => e.userData.lastPlayed != null)
+        .toList();
+  } catch (_) {
+    return [];
+  }
+});
+
+class _AssistidosColecao extends ConsumerWidget {
+  final String parentId;
+  final String? semId; // a aula que ja esta no destaque
+  const _AssistidosColecao({required this.parentId, this.semId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final itens = (ref.watch(assistidosColecaoProvider(parentId)).value ?? const <ItemBaseModel>[])
+        .where((e) => e.id != semId)
+        .take(10)
+        .toList();
+    if (itens.isEmpty) return const SizedBox.shrink();
+    final start = AdaptiveLayout.of(context).sideBarWidth + 24;
+    return LayoutBuilder(builder: (context, c) {
+      const gap = 8.0;
+      final avail = c.maxWidth - start - 24;
+      final cols = ((avail + gap) / (300 + gap)).floor().clamp(2, 8);
+      final cardW = (avail - gap * (cols - 1)) / cols;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: HorizontalList<ItemBaseModel>(
+          label: 'Assistidos por último nesta coleção',
+          items: itens,
+          height: cardW * 9 / 16 + 52,
+          contentPadding: EdgeInsetsDirectional.only(start: start, end: 24).resolve(Directionality.of(context)),
+          itemBuilder: (context, i) => _PlexCard(item: itens[i], width: cardW),
+        ),
+      );
+    });
+  }
+}
+
 class UltimaAulaBanner extends ConsumerWidget {
   final String parentId;
   const UltimaAulaBanner({required this.parentId, super.key});
@@ -347,6 +406,13 @@ class UltimaAulaBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final onde = ref.watch(ultimaAulaProvider(parentId)).value;
     if (onde == null) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _destaque(context, ref, onde),
+      _AssistidosColecao(parentId: parentId, semId: onde.item.id),
+    ]);
+  }
+
+  Widget _destaque(BuildContext context, WidgetRef ref, OndeParou onde) {
     final item = onde.item;
     final cs = Theme.of(context).colorScheme;
     final sub = item is EpisodeModel ? item.seriesName : null;

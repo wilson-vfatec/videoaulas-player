@@ -210,8 +210,9 @@ class Top10Row extends ConsumerWidget {
 class ContinuarLendoRow extends ConsumerWidget {
   static const _capaW = 165.0, _capaH = 220.0, _rodapeH = 52.0; // proporcao 0,75 dos cartoes da Biblioteca
   final EdgeInsets padding;
-  final String rotulo; // videoaulas.online: na Biblioteca de PDFs vira "Lidos por último"
-  const ContinuarLendoRow({required this.padding, this.rotulo = 'Continuar lendo', super.key});
+  final String rotulo; // videoaulas.online: na Biblioteca vira "Lidos por último"
+  final bool Function(Material_ m)? filtro; // so os PDFs da colecao aberta (Biblioteca)
+  const ContinuarLendoRow({required this.padding, this.rotulo = 'Continuar lendo', this.filtro, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -222,7 +223,7 @@ class ContinuarLendoRow extends ConsumerWidget {
     final itens = [
       for (final r in ordem) ...doServidor.where((m) => m.rel == r),
       ...doServidor.where((m) => !local.containsKey(m.rel)),
-    ].take(10).toList(); // os 10 ultimos abertos
+    ].where((m) => filtro == null || filtro!(m)).take(10).toList(); // os 10 ultimos abertos
     if (itens.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),

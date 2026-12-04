@@ -2533,6 +2533,19 @@ class _DestaqueLeitura extends ConsumerWidget {
     final pg = local[m.rel] ?? m.pagina;
     final prog = !inicio && m.paginas > 0 && pg > 0 ? (pg / m.paginas).clamp(0.0, 1.0).toDouble() : null;
     final item = m;
+    // abaixo do destaque: os outros PDFs lidos por ultimo nesta colecao
+    final outros = ContinuarLendoRow(
+      padding: EdgeInsets.zero,
+      rotulo: 'Lidos por último nesta coleção',
+      filtro: (x) => x.rel != item.rel && daColecao(x),
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _quadro(context, ref, cs, item, inicio, pg, prog),
+      outros,
+    ]);
+  }
+
+  Widget _quadro(BuildContext context, WidgetRef ref, ColorScheme cs, Material_ item, bool inicio, int pg, double? prog) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
       child: Container(
