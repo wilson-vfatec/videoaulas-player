@@ -398,11 +398,6 @@ class ViewNavigationItem extends ConsumerWidget {
           action: () => mudarDeGrupo(context, ref, secao: 'videoaulas', chave: view.id, nome: view.name),
         ),
         ItemActionButton(
-          label: const Text('PDFs ligados…'),
-          icon: const Icon(Icons.picture_as_pdf_outlined),
-          action: () => ligarPdfs(context, ref, chave: view.id, nome: view.name),
-        ),
-        ItemActionButton(
           label: const Text('Excluir'),
           icon: const Icon(IconsaxPlusLinear.trash),
           action: () => _excluirBiblioteca(context, ref, view),

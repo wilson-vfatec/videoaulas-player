@@ -1055,11 +1055,6 @@ class _ArvoreGrupoState extends ConsumerState<_ArvoreGrupo> {
                         _ => excluirGrupo(context, ref, widget.secao, widget.caminho),
                       },
                       itemBuilder: (_) => [
-                        if (widget.secao == 'videoaulas')
-                          const PopupMenuItem(
-                              value: 'pdf',
-                              child: ListTile(
-                                  dense: true, leading: Icon(Icons.picture_as_pdf_outlined), title: Text('PDFs ligados…'))),
                         const PopupMenuItem(
                             value: 'sub',
                             child: ListTile(
