@@ -21,6 +21,12 @@ import 'package:fladder/screens/materiais/materiais.dart';
 
 const filaNome = 'Fila de exibição';
 
+/// videoaulas.online: no celular os cartoes numerados ficam menores (cabem ~1,5 por tela em vez de 1)
+bool telaCelular(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
+const _videoCelW = 180.0, _videoCelH = 180.0 * 9 / 16;
+double alturaFileiraVideo(BuildContext context) =>
+    telaCelular(context) ? CartaoNumerado.alturaPara(_videoCelH, 0) : 170;
+
 /// Acha (ou cria) a playlist da fila de exibicao do usuario logado e devolve o id.
 Future<String?> filaId(Ref ref, {bool criar = true}) async {
   final api = ref.read(jellyApiProvider);
@@ -162,7 +168,7 @@ class ContinuarRow extends ConsumerWidget {
       child: HorizontalList<ItemBaseModel>(
         label: 'Continuar assistindo',
         items: items,
-        height: 170,
+        height: alturaFileiraVideo(context),
         contentPadding: padding,
         itemBuilder: (context, i) => _Top10Card(position: i + 1, item: items[i], noContinuar: true),
       ),
@@ -198,7 +204,7 @@ class Top10Row extends ConsumerWidget {
       child: HorizontalList<ItemBaseModel>(
         label: 'Fila de exibição',
         items: items,
-        height: 170,
+        height: alturaFileiraVideo(context),
         contentPadding: padding,
         itemBuilder: (context, i) => _Top10Card(position: i + 1, item: items[i], naFila: true),
       ),
@@ -209,10 +215,6 @@ class Top10Row extends ConsumerWidget {
 /// Continuar lendo: os ultimos PDFs abertos no leitor (numerados como o "Continuar assistindo").
 class ContinuarLendoRow extends ConsumerWidget {
   static const _capaW = 165.0, _capaH = 220.0, _rodapeH = 52.0; // proporcao 0,75 dos cartoes da Biblioteca
-  // videoaulas.online: versao menor (fileira da Biblioteca abaixo do destaque)
-  double get _cw => compacto ? 105.0 : _capaW;
-  double get _ch => compacto ? 140.0 : _capaH;
-  double get _rh => compacto ? 46.0 : _rodapeH;
   final EdgeInsets padding;
   final String rotulo; // videoaulas.online: na Biblioteca vira "Lidos por último"
   final bool Function(Material_ m)? filtro; // so os PDFs da colecao aberta (Biblioteca)
@@ -228,6 +230,8 @@ class ContinuarLendoRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final compacto = this.compacto || telaCelular(context);
+    final cw = compacto ? 105.0 : _capaW, ch = compacto ? 140.0 : _capaH, rh = compacto ? 46.0 : _rodapeH;
     final doServidor = (ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio).lidos;
     // leituras feitas agora neste aparelho vem na frente, ja com a pagina nova (sem esperar o servidor)
     final local = ref.watch(paginasLidasProvider);
@@ -242,7 +246,7 @@ class ContinuarLendoRow extends ConsumerWidget {
       child: HorizontalList<Material_>(
         label: rotulo,
         items: itens,
-        height: CartaoNumerado.alturaPara(_ch, _rh),
+        height: CartaoNumerado.alturaPara(ch, rh),
         contentPadding: padding,
         itemBuilder: (context, i) {
           final m = itens[i];
@@ -250,9 +254,9 @@ class ContinuarLendoRow extends ConsumerWidget {
             position: i + inicio,
             titulo: m.nome,
             // mesmo cartao da Biblioteca de PDFs: capa em pe inteira, nome e tamanho embaixo
-            thumbW: _cw,
-            thumbH: _ch,
-            rodapeH: _rh,
+            thumbW: cw,
+            thumbH: ch,
+            rodapeH: rh,
             rodape: Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Column(
@@ -320,6 +324,8 @@ class _Top10Card extends ConsumerWidget {
       // na fila abre os detalhes
       onTap: noContinuar ? () => item.play(context, ref) : () => item.navigateTo(context, ref: ref),
       imagem: _capaVideo(item),
+      thumbW: telaCelular(context) ? _videoCelW : 250,
+      thumbH: telaCelular(context) ? _videoCelH : 250 * 9 / 16,
       progresso: item.userData.progress > 0 ? (item.userData.progress / 100).clamp(0.0, 1.0).toDouble() : null,
       tooltipFechar: naFila ? 'Tirar da fila de exibição' : 'Tirar de Continuar assistindo',
       onFechar: naFila

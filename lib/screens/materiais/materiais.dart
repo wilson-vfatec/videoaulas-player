@@ -2093,15 +2093,21 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
     final corpo = LayoutBuilder(builder: (context, cons) {
     // largura util da lista (para colocar grupos pequenos lado a lado)
     final larguraUtil = cons.maxWidth - 48;
+    // videoaulas.online: no celular o titulo, a pesquisa e o botao ficam um embaixo do outro
+    final estreita = cons.maxWidth < 600;
+    final margem = estreita ? 16.0 : 24.0;
     return ListView(
-      padding: EdgeInsets.fromLTRB(widget.embutida ? 24 : 24, 16, 24, 48),
+      padding: EdgeInsets.fromLTRB(margem, 16, margem, estreita ? 120 : 48), // celular: acima da barra de baixo
       children: [
-        Row(
+        Flex(
+          direction: estreita ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: estreita ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
+          spacing: estreita ? 10 : 0,
           children: [
             Text('Biblioteca de PDFs', style: Theme.of(context).textTheme.headlineSmall),
-            const Spacer(),
+            if (!estreita) const Spacer(),
             SizedBox(
-              width: 300,
+              width: estreita ? double.infinity : 300,
               child: TextField(
                 controller: _campo,
                 decoration: const InputDecoration(
@@ -2119,14 +2125,17 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
               ),
             ),
             if (admin) ...[
-              const SizedBox(width: 12),
-              FilledButton.icon(
+              if (!estreita) const SizedBox(width: 12),
+              Align(
+               alignment: Alignment.centerLeft,
+               child: FilledButton.icon(
                 onPressed: () async {
                   final nome = await _pedirTexto(context, 'Nome do novo tema');
                   if (nome != null && nome.isNotEmpty) await _postTema(ref, {'acao': 'criar', 'nome': nome});
                 },
                 icon: const Icon(Icons.create_new_folder_outlined, size: 18),
                 label: const Text('Novo tema'),
+               ),
               ),
             ],
           ],
@@ -2330,16 +2339,24 @@ void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref, int? pag
             color: const Color(0xFF141618),
             child: Row(
               children: [
-                const SizedBox(width: 8),
+                SizedBox(width: MediaQuery.sizeOf(c).width < 600 ? 0 : 8),
                 IconButton(icon: const Icon(Icons.close), tooltip: 'Fechar', onPressed: () => Navigator.pop(c)),
                 const Icon(Icons.picture_as_pdf_outlined, color: Color(0xFFE5534B)),
                 const SizedBox(width: 8),
                 Expanded(child: Text(m.nome, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16))),
-                TextButton.icon(
-                  onPressed: () => ul.launchUrl(Uri.parse(url), webOnlyWindowName: '_blank'),
-                  icon: const Icon(Icons.open_in_new, size: 18),
-                  label: const Text('Abrir em nova aba / baixar'),
-                ),
+                // celular: so o icone (o texto tomava o lugar do nome do PDF)
+                if (MediaQuery.sizeOf(c).width < 600)
+                  IconButton(
+                    tooltip: 'Abrir em nova aba / baixar',
+                    onPressed: () => ul.launchUrl(Uri.parse(url), webOnlyWindowName: '_blank'),
+                    icon: const Icon(Icons.open_in_new, size: 20),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: () => ul.launchUrl(Uri.parse(url), webOnlyWindowName: '_blank'),
+                    icon: const Icon(Icons.open_in_new, size: 18),
+                    label: const Text('Abrir em nova aba / baixar'),
+                  ),
                 const SizedBox(width: 12),
               ],
             ),
@@ -2608,7 +2625,9 @@ class _DestaqueLeitura extends ConsumerWidget {
           borderRadius: BorderRadius.circular(6),
           border: Border.all(color: cs.outlineVariant),
         ),
-        child: Row(children: [
+        child: LayoutBuilder(builder: (context, cons) {
+          final estreito = cons.maxWidth < 440; // celular: texto e botoes embaixo da capa
+          final capa =
           // capa na pagina onde parou (a 1a se ainda nao leu), com o numero 1 como na fileira de baixo
           CartaoNumerado(
             position: 1,
@@ -2623,23 +2642,29 @@ class _DestaqueLeitura extends ConsumerWidget {
               const Center(child: Icon(Icons.picture_as_pdf_outlined, size: 48, color: Color(0xFFE5534B))),
               if (item.miniatura != null) CapaPdf(pg > 1 ? '${item.miniatura!}&p=$pg' : item.miniatura!),
             ]),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Column(
+          );
+          final texto = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               spacing: 6,
               children: [
                 if (inicio) Text('Comece por aqui', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
-                Text(item.nome, style: Theme.of(context).textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(item.nome,
+                    style: MediaQuery.sizeOf(context).width < 600
+                        ? Theme.of(context).textTheme.titleMedium
+                        : Theme.of(context).textTheme.titleLarge,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis),
                 if (prog != null) ...[
                   Text('Página $pg de ${item.paginas}', style: TextStyle(color: cs.onSurfaceVariant)),
-                  SizedBox(width: 260, child: LinearProgressIndicator(value: prog, minHeight: 4)),
+                  ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 260),
+                      child: LinearProgressIndicator(value: prog, minHeight: 4)),
                 ] else
                   Text(item.tamanhoTxt, style: TextStyle(color: cs.onSurfaceVariant)),
                 const SizedBox(height: 6),
-                Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
+                // Wrap: no celular a estrela desce para a linha de baixo em vez de cortar o botao
+                Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   FilledButton.icon(
                     onPressed: () => abrirMaterial(item, context, ref),
                     icon: const Icon(Icons.menu_book_rounded),
@@ -2657,9 +2682,11 @@ class _DestaqueLeitura extends ConsumerWidget {
                   }),
                 ]),
               ],
-            ),
-          ),
-        ]),
+            );
+          return estreito
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [capa, texto])
+              : Row(children: [capa, const SizedBox(width: 20), Expanded(child: texto)]);
+        }),
       ),
     );
   }

@@ -46,7 +46,7 @@ class MediaPlayButton extends ConsumerWidget {
               child: Text(
                 item?.playButtonLabel(context.localized) ?? "",
                 maxLines: 1,
-                overflow: TextOverflow.fade,
+                overflow: TextOverflow.ellipsis, // videoaulas.online: "…" no celular
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: contentColor,

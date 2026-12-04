@@ -128,7 +128,8 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
   String? subTextShort(AppLocalizations l10n) => seasonEpisodeLabel(l10n);
 
   @override
-  String? label(AppLocalizations l10n) => "${subTextShort(l10n)} - $name";
+  // videoaulas.online: so o nome da aula (sem "T0 - E7 -", que nao faz sentido nos cursos)
+  String? label(AppLocalizations l10n) => name;
 
   @override
   bool get playAble => switch (status) {
@@ -146,6 +147,7 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
   String episodeAnnotation(AppLocalizations l10n) => l10n.episode(1)[0];
 
   String seasonEpisodeLabel(AppLocalizations l10n) {
+    if (season <= 0) return 'Aula $episodeRange'; // cursos sem temporada: nada de "T0"
     final seasonStr = season.toString();
     final episodeRangeStr = episodeRange;
     return "${seasonAnnotation(l10n)}$seasonStr - ${episodeAnnotation(l10n)}$episodeRangeStr";

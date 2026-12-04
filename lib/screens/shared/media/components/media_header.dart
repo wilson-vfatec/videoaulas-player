@@ -29,8 +29,9 @@ class MediaHeader extends ConsumerWidget {
       child: SelectableText(
         name,
         textAlign: textAlign,
+        // videoaulas.online: no celular o titulo em 55 quebrava no meio das palavras e saia da tela
         style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-              fontSize: 55,
+              fontSize: MediaQuery.sizeOf(context).width < 600 ? 28 : 55,
             ),
       ),
     );
