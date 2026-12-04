@@ -2538,6 +2538,7 @@ class _DestaqueLeitura extends ConsumerWidget {
       padding: EdgeInsets.zero,
       rotulo: 'Lidos por último nesta coleção',
       compacto: true,
+      inicio: 2, // o 1 e o destaque
       filtro: (x) => x.rel != item.rel && daColecao(x),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2557,26 +2558,20 @@ class _DestaqueLeitura extends ConsumerWidget {
           border: Border.all(color: cs.outlineVariant),
         ),
         child: Row(children: [
-          // capa na pagina onde parou (a 1a se ainda nao leu)
-          InkWell(
+          // capa na pagina onde parou (a 1a se ainda nao leu), com o numero 1 como na fileira de baixo
+          CartaoNumerado(
+            position: 1,
+            titulo: item.nome,
+            thumbW: 135,
+            thumbH: 180,
+            rodape: const SizedBox.shrink(), // o nome ja aparece ao lado; sem a faixa sobre a capa
             onTap: () => abrirMaterial(item, context, ref),
-            child: SizedBox(
-              width: 135,
-              height: 180,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: Stack(fit: StackFit.expand, children: [
-                  Container(color: cs.surfaceContainerHighest),
-                  const Center(child: Icon(Icons.picture_as_pdf_outlined, size: 48, color: Color(0xFFE5534B))),
-                  if (item.miniatura != null) CapaPdf(pg > 1 ? '${item.miniatura!}&p=$pg' : item.miniatura!),
-                  if (prog != null)
-                    Align(
-                      alignment: Alignment.bottomCenter,
-                      child: LinearProgressIndicator(value: prog, minHeight: 4),
-                    ),
-                ]),
-              ),
-            ),
+            progresso: prog,
+            imagem: Stack(fit: StackFit.expand, children: [
+              Container(color: cs.surfaceContainerHighest),
+              const Center(child: Icon(Icons.picture_as_pdf_outlined, size: 48, color: Color(0xFFE5534B))),
+              if (item.miniatura != null) CapaPdf(pg > 1 ? '${item.miniatura!}&p=$pg' : item.miniatura!),
+            ]),
           ),
           const SizedBox(width: 20),
           Expanded(

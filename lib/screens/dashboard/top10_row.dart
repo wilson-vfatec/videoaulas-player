@@ -217,8 +217,14 @@ class ContinuarLendoRow extends ConsumerWidget {
   final String rotulo; // videoaulas.online: na Biblioteca vira "Lidos por último"
   final bool Function(Material_ m)? filtro; // so os PDFs da colecao aberta (Biblioteca)
   final bool compacto;
+  final int inicio; // numero do primeiro cartao (na Biblioteca o 1 e o destaque, entao a fileira vai de 2 a 10)
   const ContinuarLendoRow(
-      {required this.padding, this.rotulo = 'Continuar lendo', this.filtro, this.compacto = false, super.key});
+      {required this.padding,
+      this.rotulo = 'Continuar lendo',
+      this.filtro,
+      this.compacto = false,
+      this.inicio = 1,
+      super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -229,7 +235,7 @@ class ContinuarLendoRow extends ConsumerWidget {
     final itens = [
       for (final r in ordem) ...doServidor.where((m) => m.rel == r),
       ...doServidor.where((m) => !local.containsKey(m.rel)),
-    ].where((m) => filtro == null || filtro!(m)).take(10).toList(); // os 10 ultimos abertos
+    ].where((m) => filtro == null || filtro!(m)).take(11 - inicio).toList(); // ate o numero 10
     if (itens.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -241,7 +247,7 @@ class ContinuarLendoRow extends ConsumerWidget {
         itemBuilder: (context, i) {
           final m = itens[i];
           return CartaoNumerado(
-            position: i + 1,
+            position: i + inicio,
             titulo: m.nome,
             // mesmo cartao da Biblioteca de PDFs: capa em pe inteira, nome e tamanho embaixo
             thumbW: _cw,
