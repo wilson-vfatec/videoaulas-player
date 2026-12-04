@@ -2589,8 +2589,8 @@ class _DestaqueLeitura extends ConsumerWidget {
           CartaoNumerado(
             position: 1,
             titulo: item.nome,
-            thumbW: 135,
-            thumbH: 180,
+            thumbW: 105, // mesmo tamanho dos "Lidos por ultimo" (fileira compacta)
+            thumbH: 140,
             rodape: const SizedBox.shrink(), // o nome ja aparece ao lado; sem a faixa sobre a capa
             onTap: () => abrirMaterial(item, context, ref),
             progresso: prog,
