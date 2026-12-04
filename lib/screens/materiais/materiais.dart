@@ -2039,7 +2039,10 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
           ],
         );
 
-    final corpo = ListView(
+    final corpo = LayoutBuilder(builder: (context, cons) {
+    // largura util da lista (para colocar grupos pequenos lado a lado)
+    final larguraUtil = cons.maxWidth - 48;
+    return ListView(
       padding: EdgeInsets.fromLTRB(widget.embutida ? 24 : 24, 16, 24, 48),
       children: [
         Row(
@@ -2154,29 +2157,61 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
                       ? 'Nenhum material excluído.'
                       : 'Nenhum material avulso nesta pasta.')];
             }
-            return grupos.entries
-                  .map((e) => Padding(
-                        padding: const EdgeInsets.only(bottom: 22),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 10,
-                          children: [
-                            Row(children: [
-                              Icon(Icons.folder_outlined, size: 20, color: cs.onSurfaceVariant),
-                              const SizedBox(width: 6),
-                              Text((e.key.isEmpty ? nomeRaiz : e.key).replaceAll('/', '  ›  '),
-                                  style: Theme.of(context).textTheme.titleMedium),
-                            ]),
-                            Wrap(spacing: 14, runSpacing: 16, children: e.value.map((m) => cartao(m, grupo: e.key)).toList()),
-                          ],
+            // videoaulas.online: grupos pequenos ficam lado a lado quando cabem na largura; cada LINHA e um
+            // item da lista (continua montando so o que esta visivel)
+            const cw = 184.0, gap = 32.0; // cartao 170 + espaco 14; distancia entre grupos
+            Widget bloco(MapEntry<String, List<Material_>> e, double? w) => SizedBox(
+                  width: w,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 10,
+                    children: [
+                      Row(children: [
+                        Icon(Icons.folder_outlined, size: 20, color: cs.onSurfaceVariant),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: TextoComDica((e.key.isEmpty ? nomeRaiz : e.key).replaceAll('/', '  ›  '),
+                              style: Theme.of(context).textTheme.titleMedium),
                         ),
-                      ))
-                  .toList();
+                      ]),
+                      Wrap(spacing: 14, runSpacing: 16, children: e.value.map((m) => cartao(m, grupo: e.key)).toList()),
+                    ],
+                  ),
+                );
+            final linhas = <Widget>[];
+            var atual = <Widget>[];
+            var usado = 0.0;
+            void fecha() {
+              if (atual.isEmpty) return;
+              linhas.add(Padding(
+                padding: const EdgeInsets.only(bottom: 22),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: atual),
+              ));
+              atual = [];
+              usado = 0;
+            }
+
+            for (final e in grupos.entries) {
+              // largura do bloco = seus cartoes (no minimo 2, para o titulo caber)
+              final w = (e.value.length < 2 ? 2 : e.value.length) * cw - 14;
+              if (w >= larguraUtil) {
+                fecha();
+                linhas.add(Padding(padding: const EdgeInsets.only(bottom: 22), child: bloco(e, null)));
+                continue;
+              }
+              if (usado > 0 && usado + gap + w > larguraUtil) fecha();
+              if (usado > 0) atual.add(const SizedBox(width: gap));
+              atual.add(bloco(e, w));
+              usado += (usado > 0 ? gap : 0) + w;
+            }
+            fecha();
+            return linhas;
           },
         ),
         ],
       ],
     );
+    });
 
     if (widget.embutida) {
       return Padding(
