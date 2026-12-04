@@ -382,7 +382,8 @@ class _AssistidosColecao extends ConsumerWidget {
     return LayoutBuilder(builder: (context, c) {
       const gap = 8.0;
       final avail = c.maxWidth - start - 24;
-      final cols = ((avail + gap) / (300 + gap)).floor().clamp(2, 8);
+      // videoaulas.online: cartoes menores (~2/3), como a fileira de PDFs da Biblioteca
+      final cols = ((avail + gap) / (200 + gap)).floor().clamp(3, 12);
       final cardW = (avail - gap * (cols - 1)) / cols;
       return Padding(
         padding: const EdgeInsets.only(bottom: 24),
