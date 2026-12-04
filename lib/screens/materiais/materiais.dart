@@ -564,9 +564,10 @@ const bibliotecaFavoritos = '__favoritos__';
 /// Pasta aberta na Biblioteca (comum entre a tela e o menu lateral).
 final bibliotecaRaizProvider = StateProvider<String>((ref) => 'OAB');
 
-/// Grupos do menu lateral recolhidos (lembrado neste navegador).
-final menuRecolhidoProvider =
-    StateProvider.family<bool, String>((ref, k) => web.window.localStorage.getItem('va_rec_$k') == '1');
+/// Grupos do menu lateral recolhidos. As pastas (chaves 'g_...') sempre comecam fechadas ao abrir o portal;
+/// as secoes (Biblioteca, Videoaulas) lembram o estado neste navegador.
+final menuRecolhidoProvider = StateProvider.family<bool, String>(
+    (ref, k) => k.startsWith('g_') || web.window.localStorage.getItem('va_rec_$k') == '1');
 
 void alternarMenuRecolhido(WidgetRef ref, String k) {
   final v = !ref.read(menuRecolhidoProvider(k));
