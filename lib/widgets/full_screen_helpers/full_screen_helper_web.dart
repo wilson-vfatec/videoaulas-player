@@ -27,7 +27,9 @@ class FullScreenHelper implements FullScreenWrapper {
       //Wait for 1 second
       await Future.delayed(const Duration(seconds: 1));
     } else {
-      await html.document.documentElement?.requestFullscreen().toDart;
+      try {
+        await html.document.documentElement?.requestFullscreen().toDart;
+      } catch (_) {}
       // videoaulas.online: deixa o video girar com o celular (o manifesto antigo prendia em retrato)
       // no celular deita o video (como o YouTube); se o navegador nao deixar, so libera a rotacao
       final s = html.window.screen;

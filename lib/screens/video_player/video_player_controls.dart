@@ -216,8 +216,11 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                               child: AnimatedOpacity(
                                 duration: fadeDuration,
                                 opacity: showOverlay ? 1 : 0,
+                                // videoaulas.online: toque nas faixas dos controles (fora de um botao) so segura os controles
+                                // na tela; antes escondia tudo - no celular as faixas cobrem quase o video inteiro, entao
+                                // errar o botao por pouco sumia com os controles. Para esconder: toque no meio do video.
                                 child: GestureDetector(
-                                  onTap: initInputDevice == InputDevice.pointer ? null : () => toggleOverlay(),
+                                  onTap: initInputDevice == InputDevice.pointer ? null : () => timer.reset(),
                                   child: Column(
                                     children: [
                                       MouseRegion(
@@ -736,28 +739,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   ),
                 ),
                 const Spacer(),
-                if (playbackModel != null)
-                  InkWell(
-                    onTap: () => showVideoPlaybackInformation(context),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        child: Text(
-                          playbackModel.label(context) ?? "",
-                        ),
-                      ),
-                    ),
-                  ),
-                if (item != null) ...{
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: Text(
-                        item.streamModel?.mediaInfoTag ?? "",
-                      ),
-                    ),
-                  ),
-                },
+                // videoaulas.online: sem as etiquetas tecnicas "Direta/Transcodificacao" e "SDR HD" (nao servem ao aluno)
               ].addPadding(const EdgeInsets.symmetric(horizontal: 4)),
             ),
             const SizedBox(height: 4),

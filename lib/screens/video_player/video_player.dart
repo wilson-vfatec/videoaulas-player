@@ -60,6 +60,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
   }
 
   web.EventListener? _sensor;
+  web.EventListener? _telaCheia;
 
   // celular deitado (pelo sensor) com a pagina ainda em retrato: deita o video pelo app
   void _aoInclinar(web.Event e) {
@@ -82,6 +83,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
   @override
   void dispose() {
     if (_sensor != null) web.window.removeEventListener('deviceorientation', _sensor);
+    if (_telaCheia != null) web.document.removeEventListener('fullscreenchange', _telaCheia);
     WidgetsBinding.instance.removeObserver(this);
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     super.dispose();
@@ -94,6 +96,18 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
     if (kIsWeb) {
       _sensor = _aoInclinar.toJS;
       web.window.addEventListener('deviceorientation', _sensor);
+      // videoaulas.online: acompanha a tela cheia do navegador (Esc/F11 saiam e o botao ficava trocado,
+      // mostrando "sair da tela cheia" com a pagina normal - o clique entao nao fazia nada)
+      _telaCheia = ((web.Event _) {
+        if (!mounted) return;
+        ref
+            .read(mediaPlaybackProvider.notifier)
+            .update((st) => st.copyWith(fullScreen: web.document.fullscreenElement != null));
+      }).toJS;
+      web.document.addEventListener('fullscreenchange', _telaCheia);
+      Future.microtask(() => ref
+          .read(mediaPlaybackProvider.notifier)
+          .update((st) => st.copyWith(fullScreen: web.document.fullscreenElement != null)));
     }
     Future.microtask(() {
       ref.read(giroVideoProvider.notifier).state = 0;
