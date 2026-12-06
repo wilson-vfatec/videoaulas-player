@@ -400,21 +400,101 @@ class _AssistidosColecao extends ConsumerWidget {
   }
 }
 
-class UltimaAulaBanner extends ConsumerWidget {
+/// videoaulas.online: todas as aulas da colecao na ordem do curso (para navegar no destaque).
+final aulasColecaoProvider = FutureProvider.autoDispose.family<List<ItemBaseModel>, String>((ref, parentId) async {
+  ref.watch(dashboardProvider.select((s) => s.resumeVideo));
+  try {
+    final api = ref.read(jellyApiProvider);
+    final r = await api.api.usersUserIdItemsGet(
+      userId: api.account?.id,
+      parentId: parentId,
+      recursive: true,
+      includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
+      sortBy: [ItemSortBy.seriessortname, ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname],
+      enableUserData: true,
+      enableImageTypes: [ImageType.primary, ImageType.thumb],
+      imageTypeLimit: 1,
+    );
+    return (r.body?.items ?? []).map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList();
+  } catch (_) {
+    return [];
+  }
+});
+
+class UltimaAulaBanner extends ConsumerStatefulWidget {
   final String parentId;
   const UltimaAulaBanner({required this.parentId, super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<UltimaAulaBanner> createState() => _UltimaAulaBannerState();
+}
+
+class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
+  int? _sel; // aula escolhida no navegador (indice na lista do curso); null = onde parou
+
+  String get parentId => widget.parentId;
+
+  @override
+  Widget build(BuildContext context) {
     final onde = ref.watch(ultimaAulaProvider(parentId)).value;
     if (onde == null) return const SizedBox.shrink();
+    final aulas = ref.watch(aulasColecaoProvider(parentId)).value ?? const <ItemBaseModel>[];
+    final idxOnde = aulas.indexWhere((e) => e.id == onde.item.id);
+    final sel = (_sel != null && _sel! < aulas.length) ? _sel : null;
+    final mostra = sel == null || sel == idxOnde ? onde : OndeParou(aulas[sel], false);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _destaque(context, ref, onde),
+      _destaque(context, ref, mostra,
+          navegando: sel != null && sel != idxOnde,
+          pos: sel ?? idxOnde,
+          total: aulas.length),
       _AssistidosColecao(parentId: parentId, semId: onde.item.id),
     ]);
   }
 
-  Widget _destaque(BuildContext context, WidgetRef ref, OndeParou onde) {
+  // videoaulas.online: navegador entre as aulas do curso: « primeira  ‹ anterior  N / total  proxima ›  ultima »
+  Widget _navegador(BuildContext context, int pos, int total) {
+    final cs = Theme.of(context).colorScheme;
+    void ir(int i) => setState(() => _sel = i.clamp(0, total - 1));
+    Widget botao(IconData icone, String dica, int? destino) => Tooltip(
+          message: dica,
+          child: SizedBox(
+            width: 40,
+            height: 36,
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                padding: EdgeInsets.zero,
+                foregroundColor: cs.primary,
+                disabledForegroundColor: cs.onSurface.withValues(alpha: 0.3),
+                side: BorderSide(color: cs.outlineVariant),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+              ),
+              onPressed: destino == null ? null : () => ir(destino),
+              child: Icon(icone, size: 20),
+            ),
+          ),
+        );
+    final temAnt = pos > 0, temProx = pos < total - 1;
+    return Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
+      botao(Icons.keyboard_double_arrow_left_rounded, 'Primeira aula', temAnt ? 0 : null),
+      botao(Icons.chevron_left_rounded, 'Aula anterior', temAnt ? pos - 1 : null),
+      Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: cs.outlineVariant),
+        ),
+        child: Text('${pos + 1} / $total', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700)),
+      ),
+      botao(Icons.chevron_right_rounded, 'Próxima aula', temProx ? pos + 1 : null),
+      botao(Icons.keyboard_double_arrow_right_rounded, 'Última aula', temProx ? total - 1 : null),
+    ]);
+  }
+
+  Widget _destaque(BuildContext context, WidgetRef ref, OndeParou onde,
+      {bool navegando = false, int pos = -1, int total = 0}) {
     final item = onde.item;
     final cs = Theme.of(context).colorScheme;
     final sub = item is EpisodeModel ? item.seriesName : null;
@@ -439,12 +519,14 @@ class UltimaAulaBanner extends ConsumerWidget {
                 spacing: 6,
                 children: [
                   // o botao abaixo ja diz "Continuar de onde parou": o rotulo fica so para a proxima aula
-                  if (onde.proxima)
+                  if (navegando)
+                    Text('Aula ${pos + 1} de $total', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600))
+                  else if (onde.proxima)
                     Text(onde.inicio ? 'Primeira aula' : 'Próxima aula',
                         style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
                   Text(item.name, style: Theme.of(context).textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
                   if (sub != null && sub.isNotEmpty) Text(sub, style: TextStyle(color: cs.onSurfaceVariant)),
-                  if (!onde.proxima && progress > 0)
+                  if ((!onde.proxima || navegando) && progress > 0 && !item.userData.played)
                     SizedBox(
                       width: 260,
                       child: LinearProgressIndicator(value: (progress / 100).clamp(0.0, 1.0).toDouble(), minHeight: 4),
@@ -453,12 +535,26 @@ class UltimaAulaBanner extends ConsumerWidget {
                   FilledButton.icon(
                     onPressed: () => item.play(context, ref),
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(onde.inicio
-                        ? 'Começar pela primeira aula'
-                        : onde.proxima
-                            ? 'Assistir a próxima aula'
-                            : 'Continuar de onde parou'),
+                    label: Text(navegando
+                        ? (progress > 0 && !item.userData.played ? 'Continuar esta aula' : 'Assistir esta aula')
+                        : onde.inicio
+                            ? 'Começar pela primeira aula'
+                            : onde.proxima
+                                ? 'Assistir a próxima aula'
+                                : 'Continuar de onde parou'),
                   ),
+                  if (total > 1 && pos >= 0) ...[
+                    const SizedBox(height: 4),
+                    Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      _navegador(context, pos, total),
+                      if (navegando)
+                        TextButton.icon(
+                          onPressed: () => setState(() => _sel = null),
+                          icon: const Icon(Icons.history_rounded, size: 18),
+                          label: const Text('Onde parei'),
+                        ),
+                    ]),
+                  ],
                 ],
               );
           final capa = SizedBox(width: capaW, child: _PlexCard(item: item, width: capaW));
