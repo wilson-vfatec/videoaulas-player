@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:volume_controller/volume_controller.dart';
+import 'package:web/web.dart' as web;
 
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/chapters_model.dart';
@@ -60,7 +61,14 @@ class DesktopControls extends ConsumerStatefulWidget {
 class _DesktopControlsState extends ConsumerState<DesktopControls> {
   final GlobalKey _bottomControlsKey = GlobalKey();
 
-  late final initInputDevice = AdaptiveLayout.inputDeviceOf(context);
+  // videoaulas.online: no navegador o app comeca como "mouse"; celular/tablet com tela de toque vira "toque"
+  // (antes o toque no video nao mostrava os controles e o toque duplo ia para a tela cheia)
+  late final initInputDevice = kIsWeb && _telaDeToque ? InputDevice.touch : AdaptiveLayout.inputDeviceOf(context);
+  bool get _telaDeToque => web.window.navigator.maxTouchPoints > 0 && MediaQuery.sizeOf(context).shortestSide < 820;
+
+  // videoaulas.online: controles no estilo CEISC no celular (play grande no centro, -10 s / +10 s)
+  bool get _controlesCentro => initInputDevice == InputDevice.touch;
+  bool? _concluida;
 
   late RestartableTimer timer = RestartableTimer(
     const Duration(seconds: 5),
@@ -210,7 +218,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                         onExit: (_) => _mouseNosControles = false,
                                         child: topButtons(context),
                                       ),
-                                      const Spacer(),
+                                      Expanded(child: _controlesCentro ? centroBotoes() : const SizedBox.shrink()),
                                       MouseRegion(
                                         onEnter: (_) => _mouseNosControles = true,
                                         onExit: (_) => _mouseNosControles = false,
@@ -353,13 +361,12 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   mainAxisSize: MainAxisSize.max,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    IconButton(
-                      tooltip: 'Minimizar',
-                      onPressed: () => minimizePlayer(context),
-                      icon: const Icon(
-                        IconsaxPlusLinear.arrow_down_1,
-                        size: 24,
-                      ),
+                    // videoaulas.online: "Voltar" como no CEISC (fecha a aula e volta para a tela anterior)
+                    TextButton.icon(
+                      onPressed: () => closePlayer(),
+                      style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 26),
+                      label: const Text('Voltar', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                     if (currentItem != null)
                       Expanded(
@@ -413,11 +420,6 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                               child: IconButton(
                                   onPressed: () => girarVideoNaMao(ref),
                                   icon: const Icon(Icons.screen_rotation_rounded, size: 26, color: Colors.white))),
-                        Tooltip(
-                            message: 'Fechar aula',
-                            child: IconButton(
-                                onPressed: () => closePlayer(),
-                                icon: const Icon(Icons.close_rounded, size: 30, color: Colors.white))),
                       ]),
                     ),
                   ],
@@ -530,21 +532,21 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                       )),
                     ),
                   ),
-                  previousButton,
-                  previousChapterButton(ref),
-                  seekBackwardButton(ref),
-                  IconButton.filledTonal(
-                    iconSize: isPhone ? 32 : 38,
-                    onPressed: () {
-                      ref.read(videoPlayerProvider).playOrPause();
-                    },
-                    icon: Icon(
-                      playing ? IconsaxPlusBold.pause : IconsaxPlusBold.play,
+                  if (!_controlesCentro) ...[
+                    previousChapterButton(ref),
+                    seekBackwardButton(ref),
+                    IconButton.filledTonal(
+                      iconSize: isPhone ? 32 : 38,
+                      onPressed: () {
+                        ref.read(videoPlayerProvider).playOrPause();
+                      },
+                      icon: Icon(
+                        playing ? IconsaxPlusBold.pause : IconsaxPlusBold.play,
+                      ),
                     ),
-                  ),
-                  seekForwardButton(ref),
-                  nextChapterButton(ref),
-                  nextVideoButton,
+                    seekForwardButton(ref),
+                    nextChapterButton(ref),
+                  ],
                   Flexible(
                     flex: 2,
                     child: Row(
@@ -582,8 +584,119 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   ),
                 ].addInBetween(SizedBox(width: isPhone ? 2 : 6)),
               ),
+              linhaAula(isPhone),
             ],
           ),
+        ),
+      );
+    });
+  }
+
+  // videoaulas.online: -10 s | play/pausa grande | +10 s no centro do video (celular/tablet)
+  Widget centroBotoes() {
+    return Consumer(builder: (context, ref, child) {
+      final playing = ref.watch(mediaPlaybackProvider.select((v) => v.playing));
+      final buffering = ref.watch(mediaPlaybackProvider.select((v) => v.buffering));
+      Widget pular(IconData icone, int seg) => IconButton(
+            iconSize: 44,
+            color: Colors.white,
+            style: IconButton.styleFrom(backgroundColor: Colors.black.withValues(alpha: 0.35)),
+            onPressed: () {
+              _seek(ref, seg);
+              timer.reset();
+            },
+            icon: Icon(icone),
+          );
+      return Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            pular(Icons.replay_10_rounded, -10),
+            const SizedBox(width: 28),
+            SizedBox(
+              width: 84,
+              height: 84,
+              child: buffering && !playing
+                  ? const Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(color: Colors.white))
+                  : IconButton.filled(
+                      iconSize: 52,
+                      style: IconButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                      ),
+                      onPressed: () {
+                        ref.read(videoPlayerProvider).playOrPause();
+                        timer.reset();
+                      },
+                      icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                    ),
+            ),
+            const SizedBox(width: 28),
+            pular(Icons.forward_10_rounded, 10),
+          ],
+        ),
+      );
+    });
+  }
+
+  // videoaulas.online: linha do CEISC abaixo do video: [ ] Marcar como concluida   « Anterior | Proxima »
+  Widget linhaAula(bool isPhone) {
+    return Consumer(builder: (context, ref, child) {
+      final item = ref.watch(playBackModel.select((v) => v?.item));
+      final anterior = ref.watch(playBackModel.select((v) => v?.previousVideo));
+      final proxima = ref.watch(playBackModel.select((v) => v?.nextVideo));
+      if (item == null) return const SizedBox.shrink();
+      final concluida = _concluida ?? item.userData.played;
+      final cor = Theme.of(context).colorScheme.primary;
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          children: [
+            Flexible(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () async {
+                  final novo = !concluida;
+                  setState(() => _concluida = novo);
+                  timer.reset();
+                  final r = await ref.read(userProvider.notifier).markAsPlayed(novo, item.id);
+                  if (mounted && r?.isSuccessful != true) setState(() => _concluida = !novo);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(concluida ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                        color: concluida ? cor : Colors.white70, size: 24),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(concluida ? 'Concluída' : 'Marcar como concluída',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 15)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton.icon(
+              onPressed: anterior == null ? null : loadPreviousVideo(ref, video: anterior),
+              style: TextButton.styleFrom(foregroundColor: Colors.white, disabledForegroundColor: Colors.white30),
+              icon: const Icon(Icons.keyboard_double_arrow_left_rounded),
+              label: const Text('Anterior'),
+            ),
+            const SizedBox(width: 4),
+            FilledButton(
+              onPressed: proxima == null ? null : loadNextVideo(ref, video: proxima),
+              style: FilledButton.styleFrom(
+                  backgroundColor: cor, foregroundColor: Theme.of(context).colorScheme.onPrimary),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Próxima', style: TextStyle(fontWeight: FontWeight.w700)),
+                SizedBox(width: 4),
+                Icon(Icons.keyboard_double_arrow_right_rounded, size: 20),
+              ]),
+            ),
+          ],
         ),
       );
     });
