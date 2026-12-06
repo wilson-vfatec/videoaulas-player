@@ -71,15 +71,15 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   bool get _controlesCentro => initInputDevice == InputDevice.touch;
   bool? _concluida;
 
-  // videoaulas.online: no toque os controles ficam 8 s (5 s era pouco para achar o botao) e nao somem com o video pausado
+  // videoaulas.online: no toque (celular) os controles nao somem sozinhos - so com um toque no meio do video
+  // (sumiam antes de dar tempo de escolher o botao)
   late RestartableTimer timer = RestartableTimer(
     Duration(seconds: initInputDevice == InputDevice.touch ? 8 : 5),
     // videoaulas.online: com o mouse parado sobre as barras (ex.: em cima do ✕) os controles nao somem;
     // antes sumiam em 5 s e o clique no ✕ caia no video (so pausava)
     () => !mounted
         ? null
-        : (_mouseNosControles ||
-                (initInputDevice == InputDevice.touch && !ref.read(mediaPlaybackProvider.select((v) => v.playing))))
+        : (_mouseNosControles || initInputDevice == InputDevice.touch)
             ? timer.reset()
             : toggleOverlay(value: false),
   );
@@ -1011,7 +1011,9 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     // repetida em menos de 0,6 s
     if (value == null) {
       final agora = DateTime.now();
-      if (agora.difference(_ultimoToque) < const Duration(milliseconds: 600)) return;
+      // esconder so depois de 1,2 s visiveis (um toque "fantasma" logo depois do primeiro escondia tudo)
+      final espera = showOverlay ? const Duration(milliseconds: 1200) : const Duration(milliseconds: 400);
+      if (agora.difference(_ultimoToque) < espera) return;
       _ultimoToque = agora;
     }
     if (showOverlay == (value ?? !showOverlay)) return;
