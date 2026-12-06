@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -71,15 +73,15 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   bool get _controlesCentro => initInputDevice == InputDevice.touch;
   bool? _concluida;
 
-  // videoaulas.online: no toque (celular) os controles nao somem sozinhos - so com um toque no meio do video
-  // (sumiam antes de dar tempo de escolher o botao)
+  // videoaulas.online: no toque (celular) os controles somem em 5 s com a aula tocando; pausada, ficam na tela
   late RestartableTimer timer = RestartableTimer(
-    Duration(seconds: initInputDevice == InputDevice.touch ? 8 : 5),
+    const Duration(seconds: 5),
     // videoaulas.online: com o mouse parado sobre as barras (ex.: em cima do ✕) os controles nao somem;
     // antes sumiam em 5 s e o clique no ✕ caia no video (so pausava)
     () => !mounted
         ? null
-        : (_mouseNosControles || initInputDevice == InputDevice.touch)
+        : (_mouseNosControles ||
+                (initInputDevice == InputDevice.touch && !ref.read(mediaPlaybackProvider.select((v) => v.playing))))
             ? timer.reset()
             : toggleOverlay(value: false),
   );
@@ -424,6 +426,15 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                       alignment: Alignment.centerRight,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         // videoaulas.online: girar o video na mao (celular que nao gira a pagina sozinho)
+                        // videoaulas.online: transmitir para a TV (Chromecast)
+                        if (kIsWeb && _castDisponivel)
+                          Tooltip(
+                              message: _naTv ? 'Parar de transmitir' : 'Transmitir para a TV',
+                              child: IconButton(
+                                  onPressed: _alternarTv,
+                                  icon: Icon(_naTv ? Icons.cast_connected_rounded : Icons.cast_rounded,
+                                      size: 26,
+                                      color: _naTv ? Theme.of(context).colorScheme.primary : Colors.white))),
                         if (kIsWeb && MediaQuery.sizeOf(context).shortestSide < 600)
                           Tooltip(
                               message: 'Girar a tela',
@@ -710,6 +721,53 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         ),
       );
     });
+  }
+
+  // ---- videoaulas.online: Chromecast (web/cast.js) ----
+  bool _naTv = false;
+  JSObject? get _vaCast => kIsWeb ? globalContext['vaCast'] as JSObject? : null;
+  bool get _castDisponivel {
+    try {
+      return (_vaCast?.callMethod<JSBoolean>('disponivel'.toJS).toDart) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _alternarTv() async {
+    final vc = _vaCast;
+    if (vc == null) return;
+    final player = ref.read(videoPlayerProvider);
+    if (_naTv) {
+      final pos = vc.callMethod<JSNumber>('parar'.toJS).toDartDouble;
+      setState(() => _naTv = false);
+      if (pos >= 0) await player.seek(Duration(milliseconds: (pos * 1000).round()));
+      return;
+    }
+    final model = ref.read(playBackModel);
+    final url = model?.media?.url;
+    final item = model?.item;
+    if (url == null || item == null) return;
+    final pos = ref.read(mediaPlaybackProvider).position;
+    await player.pause();
+    final erro = (await vc
+            .callMethodVarArgs<JSPromise<JSString>>('transmitir'.toJS, [
+              url.toJS,
+              item.parentBaseModel.name.toJS,
+              (item.parentBaseModel.id != item.id ? item.name : '').toJS,
+              ''.toJS,
+              (pos.inMilliseconds / 1000).toJS,
+            ])
+            .toDart)
+        .toDart;
+    if (!mounted) return;
+    if (erro.isEmpty) {
+      setState(() => _naTv = true);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Transmitindo para a TV. Toque no ícone de novo para voltar aqui.')));
+    } else if (erro != 'cancelado') {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(erro)));
+    }
   }
 
   Widget progressBar(MediaPlaybackModel mediaPlayback) {
