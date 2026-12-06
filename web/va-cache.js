@@ -21,10 +21,24 @@
     var d = ev.data || {};
     if (!d.vaBaixar || baixando[d.chave] || !podeBaixar()) return;
     baixando[d.chave] = true;
-    fetch(d.vaBaixar, { headers: { 'X-Va-Baixar': '1' } })
+    // espera 20 s (a aula enche o buffer primeiro) e baixa devagar, no maximo ~4 Mbit/s, para nao disputar a
+    // internet com a propria aula (o video vem do NAS de casa pela internet; baixar a toda travava a aula)
+    new Promise(function (ok) { setTimeout(ok, 20000); })
+      .then(function () { return fetch(d.vaBaixar, { headers: { 'X-Va-Baixar': '1' } }); })
       .then(function (r) {
-        if (!r.ok || r.status !== 200) throw new Error('http ' + r.status);
-        return caches.open(CACHE).then(function (c) { return c.put(d.chave, r); });
+        if (!r.ok || r.status !== 200 || !r.body) throw new Error('http ' + r.status);
+        var LIMITE = 500 * 1024, t0 = Date.now(), lidos = 0; // bytes por segundo
+        var freio = new TransformStream({
+          transform: function (pedaco, ctl) {
+            ctl.enqueue(pedaco);
+            lidos += pedaco.byteLength;
+            var espera = (lidos / LIMITE) * 1000 - (Date.now() - t0);
+            return espera > 0 ? new Promise(function (ok) { setTimeout(ok, espera); }) : undefined;
+          },
+        });
+        var h = new Headers({ 'Content-Type': r.headers.get('Content-Type') || 'video/mp4' });
+        if (r.headers.get('Content-Length')) h.set('Content-Length', r.headers.get('Content-Length'));
+        return caches.open(CACHE).then(function (c) { return c.put(d.chave, new Response(r.body.pipeThrough(freio), { headers: h })); });
       })
       .then(function () {
         var sw = navigator.serviceWorker.controller;
