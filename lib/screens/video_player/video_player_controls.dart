@@ -83,7 +83,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         : (_mouseNosControles ||
                 (initInputDevice == InputDevice.touch && !ref.read(mediaPlaybackProvider.select((v) => v.playing))))
             ? timer.reset()
-            : toggleOverlay(value: false, origem: 'timer'),
+            : toggleOverlay(value: false),
   );
 
   double? previousVolume;
@@ -169,9 +169,13 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
             },
             child: MouseRegion(
               cursor: showOverlay ? SystemMouseCursors.basic : SystemMouseCursors.none,
-              onExit: (event) => toggleOverlay(value: false, origem: 'exit${event.kind.name}'),
-              onEnter: (event) => toggleOverlay(value: true, origem: 'enter${event.kind.name}'),
-              onHover: AdaptiveLayout.of(context).isDesktop || kIsWeb ? (event) => toggleOverlay(value: true, origem: 'hover') : null,
+              // videoaulas.online: no celular o navegador manda um "hover" junto com o toque: ele mostrava os
+              // controles e o toque (logo depois) invertia e escondia. Com toque, so o toque mostra/esconde.
+              onExit: initInputDevice == InputDevice.touch ? null : (event) => toggleOverlay(value: false),
+              onEnter: initInputDevice == InputDevice.touch ? null : (event) => toggleOverlay(value: true),
+              onHover: initInputDevice != InputDevice.touch && (AdaptiveLayout.of(context).isDesktop || kIsWeb)
+                  ? (event) => toggleOverlay(value: true)
+                  : null,
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -188,7 +192,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                 bottom: false,
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.opaque,
-                                  onTap: initInputDevice == InputDevice.pointer ? null : () => toggleOverlay(origem: 'tapvideo'),
+                                  onTap: initInputDevice == InputDevice.pointer ? null : () => toggleOverlay(),
                                   onDoubleTapDown: initInputDevice == InputDevice.touch ? _handleDoubleTapDown : null,
                                   onDoubleTap: initInputDevice == InputDevice.pointer
                                       ? () => fullScreenHelper.toggleFullScreen(ref)
@@ -1061,16 +1065,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   DateTime _ultimoToque = DateTime(2000);
 
-  // videoaulas.online: DIAGNOSTICO TEMPORARIO (06/12/2026) - grava no log do servidor quem mostra/esconde os controles
-  void _dbg(String o) {
-    if (!kIsWeb || initInputDevice != InputDevice.touch) return;
-    try {
-      web.window.fetch('/dbg?o=$o&s=$showOverlay&p=${ref.read(mediaPlaybackProvider).playing}&t=${DateTime.now().millisecondsSinceEpoch % 100000}'.toJS);
-    } catch (_) {}
-  }
-
-  void toggleOverlay({bool? value, String origem = '?'}) {
-    _dbg('$origem-${value ?? 'inv'}');
+  void toggleOverlay({bool? value}) {
     // videoaulas.online: no celular um toque chegava duas vezes (mostrava e escondia na hora); ignora a inversao
     // repetida em menos de 0,6 s
     if (value == null) {
