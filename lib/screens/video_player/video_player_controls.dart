@@ -558,6 +558,13 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     ),
                   ),
                   if (!_controlesCentro) ...[
+                    // videoaulas.online: voltar ao inicio da aula
+                    IconButton(
+                      tooltip: 'Início da aula',
+                      iconSize: isPhone ? 28 : 32,
+                      onPressed: () => ref.read(videoPlayerProvider).seek(Duration.zero),
+                      icon: const Icon(Icons.skip_previous_rounded),
+                    ),
                     previousChapterButton(ref),
                     seekBackwardButton(ref),
                     IconButton.filledTonal(
@@ -636,6 +643,21 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // videoaulas.online: voltar ao inicio da aula
+            Tooltip(
+              message: 'Início da aula',
+              child: IconButton(
+                iconSize: 34,
+                color: Colors.white,
+                style: IconButton.styleFrom(backgroundColor: Colors.black.withValues(alpha: 0.35)),
+                onPressed: () {
+                  ref.read(videoPlayerProvider).seek(Duration.zero);
+                  timer.reset();
+                },
+                icon: const Icon(Icons.skip_previous_rounded),
+              ),
+            ),
+            const SizedBox(width: 18),
             pular(Icons.replay_10_rounded, -10),
             const SizedBox(width: 28),
             SizedBox(
