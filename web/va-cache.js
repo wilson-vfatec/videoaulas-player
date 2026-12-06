@@ -5,7 +5,10 @@
   var CACHE = 'va-aulas-v1';
   var baixando = {};
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {}
-  // o registro do service worker (flutter_service_worker.js = sw-instalar.js) e feito pelo flutter_bootstrap
+  // registra o service worker (flutter_service_worker.js = sw-instalar.js). O Flutter novo nao registra mais e os
+  // aparelhos ficavam com o service worker antigo (sem cache); updateViaCache 'none' + update() pega sempre o atual.
+  navigator.serviceWorker.register('/flutter_service_worker.js?va=3', { updateViaCache: 'none' })
+    .then(function (r) { r.update(); }).catch(function () {});
 
   function podeBaixar() {
     var c = navigator.connection;
