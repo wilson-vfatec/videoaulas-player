@@ -1070,8 +1070,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     // repetida em menos de 0,6 s
     if (value == null) {
       final agora = DateTime.now();
-      // esconder so depois de 1,2 s visiveis (um toque "fantasma" logo depois do primeiro escondia tudo)
-      final espera = showOverlay ? const Duration(milliseconds: 1200) : const Duration(milliseconds: 400);
+      // esconder so depois de 0,9 s visiveis (um toque "fantasma" logo depois do primeiro escondia tudo)
+      final espera = showOverlay ? const Duration(milliseconds: 900) : const Duration(milliseconds: 400);
       if (agora.difference(_ultimoToque) < espera) return;
       _ultimoToque = agora;
     }
