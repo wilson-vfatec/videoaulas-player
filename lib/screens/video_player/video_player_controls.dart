@@ -64,17 +64,24 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   // videoaulas.online: no navegador o app comeca como "mouse"; celular/tablet com tela de toque vira "toque"
   // (antes o toque no video nao mostrava os controles e o toque duplo ia para a tela cheia)
   late final initInputDevice = kIsWeb && _telaDeToque ? InputDevice.touch : AdaptiveLayout.inputDeviceOf(context);
-  bool get _telaDeToque => web.window.navigator.maxTouchPoints > 0 && MediaQuery.sizeOf(context).shortestSide < 820;
+  // ponteiro principal "grosso" = dedo (celular/tablet); notebook com tela de toque continua como mouse
+  bool get _telaDeToque => web.window.matchMedia('(pointer: coarse)').matches;
 
   // videoaulas.online: controles no estilo CEISC no celular (play grande no centro, -10 s / +10 s)
   bool get _controlesCentro => initInputDevice == InputDevice.touch;
   bool? _concluida;
 
+  // videoaulas.online: no toque os controles ficam 8 s (5 s era pouco para achar o botao) e nao somem com o video pausado
   late RestartableTimer timer = RestartableTimer(
-    const Duration(seconds: 5),
+    Duration(seconds: initInputDevice == InputDevice.touch ? 8 : 5),
     // videoaulas.online: com o mouse parado sobre as barras (ex.: em cima do ✕) os controles nao somem;
     // antes sumiam em 5 s e o clique no ✕ caia no video (so pausava)
-    () => !mounted ? null : (_mouseNosControles ? timer.reset() : toggleOverlay(value: false)),
+    () => !mounted
+        ? null
+        : (_mouseNosControles ||
+                (initInputDevice == InputDevice.touch && !ref.read(mediaPlaybackProvider.select((v) => v.playing))))
+            ? timer.reset()
+            : toggleOverlay(value: false),
   );
 
   double? previousVolume;
@@ -1015,7 +1022,16 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     _seekController.seekForward();
   }
 
+  DateTime _ultimoToque = DateTime(2000);
+
   void toggleOverlay({bool? value}) {
+    // videoaulas.online: no celular um toque chegava duas vezes (mostrava e escondia na hora); ignora a inversao
+    // repetida em menos de 0,6 s
+    if (value == null) {
+      final agora = DateTime.now();
+      if (agora.difference(_ultimoToque) < const Duration(milliseconds: 600)) return;
+      _ultimoToque = agora;
+    }
     if (showOverlay == (value ?? !showOverlay)) return;
     setState(() => showOverlay = (value ?? !showOverlay));
     resetTimer();
