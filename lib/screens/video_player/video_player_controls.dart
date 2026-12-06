@@ -73,9 +73,9 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   bool get _controlesCentro => initInputDevice == InputDevice.touch;
   bool? _concluida;
 
-  // videoaulas.online: no toque (celular) os controles somem em 5 s com a aula tocando; pausada, ficam na tela
+  // videoaulas.online: no toque (celular) os controles somem em 1,2 s com a aula tocando (pedido 06/12/2026); pausada, ficam na tela
   late RestartableTimer timer = RestartableTimer(
-    const Duration(seconds: 5),
+    initInputDevice == InputDevice.touch ? const Duration(milliseconds: 1200) : const Duration(seconds: 5),
     // videoaulas.online: com o mouse parado sobre as barras (ex.: em cima do ✕) os controles nao somem;
     // antes sumiam em 5 s e o clique no ✕ caia no video (so pausava)
     () => !mounted
@@ -1070,8 +1070,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     // repetida em menos de 0,6 s
     if (value == null) {
       final agora = DateTime.now();
-      // esconder so depois de 0,9 s visiveis (um toque "fantasma" logo depois do primeiro escondia tudo)
-      final espera = showOverlay ? const Duration(milliseconds: 900) : const Duration(milliseconds: 400);
+      // esconder so depois de 1,2 s visiveis (um toque "fantasma" logo depois do primeiro escondia tudo)
+      final espera = showOverlay ? const Duration(milliseconds: 1200) : const Duration(milliseconds: 400);
       if (agora.difference(_ultimoToque) < espera) return;
       _ultimoToque = agora;
     }
