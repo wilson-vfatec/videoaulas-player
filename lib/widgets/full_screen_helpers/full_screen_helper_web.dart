@@ -32,10 +32,8 @@ class FullScreenHelper implements FullScreenWrapper {
       } catch (_) {}
       // videoaulas.online: deixa o video girar com o celular (o manifesto antigo prendia em retrato)
       // no celular deita o video (como o YouTube); se o navegador nao deixar, so libera a rotacao
-      final s = html.window.screen;
-      final celular = (s.width < s.height ? s.width : s.height) < 600;
       try {
-        await html.window.screen.orientation.lock(celular ? 'landscape' : 'any').toDart;
+        await html.window.screen.orientation.lock('any').toDart; // gira com o celular (antes: deitava a forca)
       } catch (_) {
         try {
           await html.window.screen.orientation.lock('any').toDart;

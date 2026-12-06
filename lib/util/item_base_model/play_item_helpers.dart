@@ -602,16 +602,16 @@ Future<void> _playInstantMix(
       );
 }
 
-/// videoaulas.online: no celular a aula abre em tela cheia (pedido feito no toque, que o navegador aceita)
+/// videoaulas.online: no celular a aula abre em tela cheia, em pe; gira junto com o celular (pedido do usuario 06/12/2026)
 void telaCheiaNoCelular(BuildContext context) {
   if (!kIsWeb) return;
   // celular pelo lado menor da tela (deitado ele contava como "tablet" e nao entrava em tela cheia)
   if (MediaQuery.sizeOf(context).shortestSide >= 600) return;
   try {
     if (web.document.fullscreenElement == null) {
-      web.document.documentElement?.requestFullscreen().toDart.then((_) => girarParaPaisagem()).catchError((_) {});
+      web.document.documentElement?.requestFullscreen().toDart.then((_) => liberarRotacao()).catchError((_) {});
     } else {
-      girarParaPaisagem();
+      liberarRotacao();
     }
   } catch (_) {}
 }

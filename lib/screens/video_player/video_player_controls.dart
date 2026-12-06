@@ -83,7 +83,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         : (_mouseNosControles ||
                 (initInputDevice == InputDevice.touch && !ref.read(mediaPlaybackProvider.select((v) => v.playing))))
             ? timer.reset()
-            : toggleOverlay(value: false),
+            : toggleOverlay(value: false, origem: 'timer'),
   );
 
   double? previousVolume;
@@ -169,9 +169,9 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
             },
             child: MouseRegion(
               cursor: showOverlay ? SystemMouseCursors.basic : SystemMouseCursors.none,
-              onExit: (event) => toggleOverlay(value: false),
-              onEnter: (event) => toggleOverlay(value: true),
-              onHover: AdaptiveLayout.of(context).isDesktop || kIsWeb ? (event) => toggleOverlay(value: true) : null,
+              onExit: (event) => toggleOverlay(value: false, origem: 'exit${event.kind.name}'),
+              onEnter: (event) => toggleOverlay(value: true, origem: 'enter${event.kind.name}'),
+              onHover: AdaptiveLayout.of(context).isDesktop || kIsWeb ? (event) => toggleOverlay(value: true, origem: 'hover') : null,
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -188,7 +188,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                 bottom: false,
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.opaque,
-                                  onTap: initInputDevice == InputDevice.pointer ? null : () => toggleOverlay(),
+                                  onTap: initInputDevice == InputDevice.pointer ? null : () => toggleOverlay(origem: 'tapvideo'),
                                   onDoubleTapDown: initInputDevice == InputDevice.touch ? _handleDoubleTapDown : null,
                                   onDoubleTap: initInputDevice == InputDevice.pointer
                                       ? () => fullScreenHelper.toggleFullScreen(ref)
@@ -427,7 +427,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         // videoaulas.online: girar o video na mao (celular que nao gira a pagina sozinho)
                         // videoaulas.online: transmitir para a TV (Chromecast)
-                        if (kIsWeb && _castDisponivel)
+                        if (kIsWeb)
                           Tooltip(
                               message: _naTv ? 'Parar de transmitir' : 'Transmitir para a TV',
                               child: IconButton(
@@ -726,20 +726,13 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   // ---- videoaulas.online: Chromecast (web/cast.js) ----
   bool _naTv = false;
   JSObject? get _vaCast => kIsWeb ? globalContext['vaCast'] as JSObject? : null;
-  bool get _castDisponivel {
-    try {
-      return (_vaCast?.callMethod<JSBoolean>('disponivel'.toJS).toDart) ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
   Future<void> _alternarTv() async {
     final vc = _vaCast;
     if (vc == null) return;
     final player = ref.read(videoPlayerProvider);
     if (_naTv) {
       final pos = vc.callMethod<JSNumber>('parar'.toJS).toDartDouble;
+      if (pos == -2) return; // Android: o proprio Chrome mostra a opcao de parar
       setState(() => _naTv = false);
       if (pos >= 0) await player.seek(Duration(milliseconds: (pos * 1000).round()));
       return;
@@ -761,7 +754,11 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
             .toDart)
         .toDart;
     if (!mounted) return;
-    if (erro.isEmpty) {
+    if (erro == 'remoto') {
+      // Android: o proprio video foi para a TV; o player do celular continua sendo o controle
+      setState(() => _naTv = true);
+      await player.play();
+    } else if (erro.isEmpty) {
       setState(() => _naTv = true);
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Transmitindo para a TV. Toque no ícone de novo para voltar aqui.')));
@@ -1064,7 +1061,16 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   DateTime _ultimoToque = DateTime(2000);
 
-  void toggleOverlay({bool? value}) {
+  // videoaulas.online: DIAGNOSTICO TEMPORARIO (06/12/2026) - grava no log do servidor quem mostra/esconde os controles
+  void _dbg(String o) {
+    if (!kIsWeb || initInputDevice != InputDevice.touch) return;
+    try {
+      web.window.fetch('/dbg?o=$o&s=$showOverlay&p=${ref.read(mediaPlaybackProvider).playing}&t=${DateTime.now().millisecondsSinceEpoch % 100000}'.toJS);
+    } catch (_) {}
+  }
+
+  void toggleOverlay({bool? value, String origem = '?'}) {
+    _dbg('$origem-${value ?? 'inv'}');
     // videoaulas.online: no celular um toque chegava duas vezes (mostrava e escondia na hora); ignora a inversao
     // repetida em menos de 0,6 s
     if (value == null) {
