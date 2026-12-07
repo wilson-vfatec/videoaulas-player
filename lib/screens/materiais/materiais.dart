@@ -1080,7 +1080,8 @@ class _ArvoreGrupoState extends ConsumerState<_ArvoreGrupo> {
             borderRadius: BorderRadius.circular(10),
             onTap: widget.aoAlternar,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
+              // no celular (toque) linhas mais altas para o dedo; no computador, compactas
+              padding: menuDeToque(context) ? const EdgeInsets.fromLTRB(4, 11, 8, 11) : const EdgeInsets.fromLTRB(4, 4, 8, 4),
               child: Row(children: [
                 Icon(widget.recolhido ? Icons.chevron_right : Icons.expand_more, size: 18, color: cor),
                 const SizedBox(width: 4),
@@ -2691,3 +2692,8 @@ class _DestaqueLeitura extends ConsumerWidget {
     );
   }
 }
+
+
+/// videoaulas.online: menu no celular/toque precisa de linhas mais altas (pedido do usuario em 07/12/2026)
+bool menuDeToque(BuildContext context) =>
+    AdaptiveLayout.inputDeviceOf(context) == InputDevice.touch || MediaQuery.sizeOf(context).width < 600;

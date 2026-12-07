@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fladder/screens/materiais/materiais.dart' show menuDeToque;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -92,9 +93,9 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                     ? Padding(
                         padding: widget.customIcon != null
                             ? EdgeInsetsGeometry.zero
-                            : const EdgeInsets.symmetric(vertical: 2, horizontal: 10), // videoaulas.online: menu mais compacto
+                            : EdgeInsets.symmetric(vertical: menuDeToque(context) ? 8 : 2, horizontal: 10), // videoaulas.online: compacto no PC, alto no celular
                         child: SizedBox(
-                          height: widget.customIcon != null ? 60 : 24,
+                          height: widget.customIcon != null ? 60 : (menuDeToque(context) ? 30 : 24),
                           child: Row(
                             spacing: 4,
                             mainAxisAlignment: MainAxisAlignment.center,
