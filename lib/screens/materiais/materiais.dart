@@ -107,6 +107,12 @@ Future<void> meusMateriaisAcao(WidgetRef ref, String acao, Material_ m) async {
 final materiaisDoItemProvider =FutureProvider.autoDispose.family<Map<String, List<Material_>>, String>(
     (ref, itemId) => _buscar(ref, 'mat/api/item/$itemId'));
 
+/// videoaulas.online: contagem leve para o selo "PDF N" dos cartoes de subcolecao (so 1 nivel de subpasta)
+final contagemMateriaisProvider = FutureProvider.family<int, String>((ref, itemId) async {
+  final g = await _buscar(ref, 'mat/api/item/$itemId?prof=1');
+  return g.values.fold<int>(0, (a, b) => a + b.length);
+});
+
 final gruposMateriaisProvider = FutureProvider.autoDispose.family<Map<String, List<Material_>>, String>(
     (ref, raiz) => _buscar(ref, 'mat/api/grupos?raiz=${Uri.encodeQueryComponent(raiz)}'));
 

@@ -7,6 +7,7 @@ import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/folder_model.dart';
+import 'package:fladder/screens/materiais/materiais.dart' show contagemMateriaisProvider;
 import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
@@ -86,7 +87,8 @@ class PosterWidget extends ConsumerWidget {
         mainAxisSize: MainAxisSize.max,
         children: [
           Expanded(
-            child: PosterImage(
+            child: Stack(fit: StackFit.expand, children: [
+             PosterImage(
               poster: poster,
               selected: selected,
               playVideo: (value) async => await poster.play(context, ref),
@@ -100,7 +102,11 @@ class PosterWidget extends ConsumerWidget {
               imagePriority: imagePriority,
               onFocusChanged: onFocusChanged,
               showSyncStatus: showSyncStatus,
-            ),
+             ),
+             // videoaulas.online: subcolecao com material mostra "PDF N" na capa
+             if (poster is FolderModel)
+               Positioned(left: 6, top: 6, child: IgnorePointer(child: _SeloPdfs(id: poster.id))),
+            ]),
           ),
           if (!inlineTitle && underTitle && (poster is EpisodeModel || titleHeight > 0))
             // videoaulas.online: como no Plex - nome da aula e, abaixo, o curso/duracao em cinza.
@@ -250,6 +256,31 @@ class PosterPlaceHolder extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// videoaulas.online: quantos materiais (PDFs etc.) a subcolecao tem - o mesmo do botao Materiais
+class _SeloPdfs extends ConsumerWidget {
+  final String id;
+  const _SeloPdfs({required this.id});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = ref.watch(contagemMateriaisProvider(id)).value ?? 0;
+    if (n == 0) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFD32F2F),
+        borderRadius: BorderRadius.circular(5),
+        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
+        const Icon(Icons.picture_as_pdf_outlined, size: 14, color: Colors.white),
+        Text('PDF $n', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+      ]),
     );
   }
 }
