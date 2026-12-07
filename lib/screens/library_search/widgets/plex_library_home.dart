@@ -401,37 +401,6 @@ class _AssistidosColecao extends ConsumerWidget {
   }
 }
 
-/// videoaulas.online: todas as aulas da secao selecionada, na ordem, a partir da aula atual
-class _AulasDaSecao extends StatelessWidget {
-  final String titulo;
-  final List<ItemBaseModel> aulas;
-  final String atual;
-  const _AulasDaSecao({required this.titulo, required this.aulas, required this.atual});
-
-  @override
-  Widget build(BuildContext context) {
-    final start = AdaptiveLayout.of(context).sideBarWidth + 24;
-    final i0 = aulas.indexWhere((e) => e.id == atual);
-    return LayoutBuilder(builder: (context, c) {
-      const gap = 8.0;
-      final avail = c.maxWidth - start - 24;
-      final cols = ((avail + gap) / (200 + gap)).floor().clamp(3, 12);
-      final cardW = (avail - gap * (cols - 1)) / cols;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 24),
-        child: HorizontalList<ItemBaseModel>(
-          label: '$titulo (${aulas.length})',
-          items: aulas,
-          startIndex: i0 > 0 ? i0 : null,
-          height: cardW * 9 / 16 + 52,
-          contentPadding: EdgeInsetsDirectional.only(start: start, end: 24).resolve(Directionality.of(context)),
-          itemBuilder: (context, i) => _PlexCard(item: aulas[i], width: cardW),
-        ),
-      );
-    });
-  }
-}
-
 /// videoaulas.online: todas as aulas da colecao na ordem do curso (para navegar no destaque).
 final aulasColecaoProvider = FutureProvider.autoDispose.family<List<ItemBaseModel>, String>((ref, parentId) async {
   ref.watch(dashboardProvider.select((s) => s.resumeVideo));
@@ -491,11 +460,6 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
           total: aulas.length,
           progresso: progresso),
       _AssistidosColecao(parentId: parentId, semId: onde.item.id, daSecao: (e) => secao(e) == secao(onde.item)),
-      if (aulas.length > 1 && aulas.length < todas.length)
-        _AulasDaSecao(
-          titulo: nomeSecao.isNotEmpty ? 'Aulas de ${nomeSecao.split(RegExp(r'\s{2,}| - ')).first}' : 'Aulas desta seção',
-          aulas: aulas,
-          atual: onde.item.id),
     ]);
   }
 
