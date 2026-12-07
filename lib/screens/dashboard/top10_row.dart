@@ -220,8 +220,10 @@ class ContinuarLendoRow extends ConsumerWidget {
   final bool Function(Material_ m)? filtro; // so os PDFs da colecao aberta (Biblioteca)
   final bool compacto;
   final int inicio; // numero do primeiro cartao (na Biblioteca o 1 e o destaque, entao a fileira vai de 2 a 10)
+  final bool favoritos; // videoaulas.online: mesma fileira com os favoritos (ex.: "Favoritos nesta coleção")
   const ContinuarLendoRow(
       {required this.padding,
+      this.favoritos = false,
       this.rotulo = 'Continuar lendo',
       this.filtro,
       this.compacto = false,
@@ -232,7 +234,8 @@ class ContinuarLendoRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final compacto = this.compacto || telaCelular(context);
     final cw = compacto ? 105.0 : _capaW, ch = compacto ? 140.0 : _capaH, rh = compacto ? 46.0 : _rodapeH;
-    final doServidor = (ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio).lidos;
+    final meus = ref.watch(meusMateriaisProvider).value ?? MeusMateriais.vazio;
+    final doServidor = favoritos ? meus.favoritos : meus.lidos;
     // leituras feitas agora neste aparelho vem na frente, ja com a pagina nova (sem esperar o servidor)
     final local = ref.watch(paginasLidasProvider);
     final ordem = local.keys.toList().reversed.toList();

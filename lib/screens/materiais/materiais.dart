@@ -2619,6 +2619,14 @@ class _DestaqueLeitura extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _quadro(context, ref, cs, item, inicio, pg, prog),
       outros,
+      // videoaulas.online: favoritos so desta colecao/grupo (pedido do usuario em 07/12/2026)
+      ContinuarLendoRow(
+        padding: EdgeInsets.zero,
+        rotulo: 'Favoritos nesta coleção',
+        compacto: true,
+        favoritos: true,
+        filtro: daColecao,
+      ),
     ]);
   }
 
