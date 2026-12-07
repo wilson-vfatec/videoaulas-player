@@ -121,10 +121,16 @@ class PlexLibraryHeader extends StatelessWidget {
           ),
           if (itemId != null) ...[
             // videoaulas.online: busca so nas aulas deste curso (pedido do usuario em 07/12/2026)
-            OutlinedButton.icon(
-              onPressed: () => showDialog(context: context, builder: (_) => BuscaNoCurso(parentId: itemId!, titulo: title)),
-              icon: const Icon(Icons.search_rounded, size: 20),
-              label: const Text('Buscar no curso'),
+            Consumer(
+              builder: (context, ref, _) => OutlinedButton.icon(
+                onPressed: () async {
+                  final aula = await showDialog<ItemBaseModel>(
+                      context: context, builder: (_) => BuscaNoCurso(parentId: itemId!, titulo: title));
+                  if (aula != null && context.mounted) aula.play(context, ref);
+                },
+                icon: const Icon(Icons.search_rounded, size: 20),
+                label: const Text('Buscar no curso'),
+              ),
             ),
             const SizedBox(width: 8),
             BotaoMateriais(itemId: itemId!),
@@ -811,8 +817,6 @@ class _BuscaNoCursoState extends ConsumerState<BuscaNoCurso> {
     );
   }
 
-  void _abrir(ItemBaseModel e) {
-    Navigator.pop(context);
-    e.play(context, ref);
-  }
+  // devolve a aula para a tela do curso tocar (o contexto desta janela some ao fechar)
+  void _abrir(ItemBaseModel e) => Navigator.pop(context, e);
 }
