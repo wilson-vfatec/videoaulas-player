@@ -277,10 +277,15 @@ class ContinuarLendoRow extends ConsumerWidget {
               final pg = local[m.rel] ?? m.pagina;
               return m.paginas > 0 && pg > 0 ? (pg / m.paginas).clamp(0.0, 1.0).toDouble() : null;
             }(),
-            tooltipFechar: 'Tirar de Continuar lendo',
+            // na fileira de favoritos o X tira dos favoritos (antes tirava de "Continuar lendo")
+            tooltipFechar: favoritos ? 'Tirar dos favoritos' : 'Tirar de Continuar lendo',
             onFechar: () async {
-              await meusMateriaisAcao(ref, 'tirar_lido', m);
-              if (context.mounted) FladderSnack.show('Tirado de "Continuar lendo": ${m.nome}', context: context);
+              await meusMateriaisAcao(ref, favoritos ? 'desfavoritar' : 'tirar_lido', m);
+              if (context.mounted) {
+                FladderSnack.show(
+                    favoritos ? 'Tirado dos favoritos: ${m.nome}' : 'Tirado de "Continuar lendo": ${m.nome}',
+                    context: context);
+              }
             },
             imagem: Stack(
               fit: StackFit.expand,
