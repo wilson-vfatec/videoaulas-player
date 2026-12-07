@@ -427,6 +427,19 @@ final aulasColecaoProvider = FutureProvider.autoDispose.family<List<ItemBaseMode
   }
 });
 
+/// videoaulas.online: nome da pasta (subcolecao) da aula, para cursos por pastas como o 3D.
+final nomePastaProvider = FutureProvider.autoDispose.family<String, String>((ref, id) async {
+  try {
+    final api = ref.read(jellyApiProvider);
+    final r = await api.api.itemsItemIdGet(userId: api.account?.id, itemId: id);
+    final b = r.body;
+    if (b == null || b.type == BaseItemKind.collectionfolder) return '';
+    return b.name ?? '';
+  } catch (_) {
+    return '';
+  }
+});
+
 class UltimaAulaBanner extends ConsumerStatefulWidget {
   final String parentId;
   const UltimaAulaBanner({required this.parentId, super.key});
@@ -452,7 +465,10 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
     final sel = (_sel != null && _sel! < aulas.length) ? _sel : null;
     final mostra = sel == null || sel == idxOnde ? onde : OndeParou(aulas[sel], false);
     int feitas(List<ItemBaseModel> l) => l.where((e) => e.userData.played).length;
-    final nomeSecao = onde.item is EpisodeModel ? (onde.item as EpisodeModel).seriesName ?? '' : '';
+    final pid = onde.item.parentId;
+    final nomeSecao = onde.item is EpisodeModel
+        ? (onde.item as EpisodeModel).seriesName ?? ''
+        : (pid == null || pid == parentId ? '' : ref.watch(nomePastaProvider(pid)).value ?? '');
     final progresso = [
       if (aulas.length > 1 && aulas.length < todas.length && nomeSecao.isNotEmpty)
         (nomeSecao.split(RegExp(r'\s{2,}| - ')).first, feitas(aulas), aulas.length),
@@ -462,7 +478,8 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
           navegando: sel != null && sel != idxOnde,
           pos: sel ?? idxOnde,
           total: aulas.length,
-          progresso: progresso),
+          progresso: progresso,
+          pasta: nomeSecao),
       _AssistidosColecao(parentId: parentId, semId: onde.item.id, daSecao: (e) => secao(e) == secao(onde.item)),
     ]);
   }
@@ -510,10 +527,14 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
   }
 
   Widget _destaque(BuildContext context, WidgetRef ref, OndeParou onde,
-      {bool navegando = false, int pos = -1, int total = 0, List<(String, int, int)> progresso = const []}) {
+      {bool navegando = false,
+      int pos = -1,
+      int total = 0,
+      List<(String, int, int)> progresso = const [],
+      String pasta = ''}) {
     final item = onde.item;
     final cs = Theme.of(context).colorScheme;
-    final sub = item is EpisodeModel ? item.seriesName : null;
+    final sub = item is EpisodeModel ? item.seriesName : (pasta.isEmpty ? null : pasta);
     final progress = item.userData.progress;
     return Padding(
       padding: EdgeInsetsDirectional.only(start: AdaptiveLayout.of(context).sideBarWidth + 24, end: 24, bottom: 20),
