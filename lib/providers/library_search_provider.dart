@@ -373,13 +373,23 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         ItemFields.originaltitle,
         ItemFields.customrating,
         ItemFields.primaryimageaspectratio,
-        if (viewModel?.collectionType == CollectionType.tvshows) ItemFields.childcount,
+        if (viewModel?.collectionType == CollectionType.tvshows || recursive == false || state.filters.recursive == false)
+          ItemFields.childcount,
       }.toList(),
       isFavorite: state.filters.favourites,
       filters: state.filters.itemFilters.included,
       includeItemTypes: state.filters.types.included.map((e) => e.dtoKind).expand((e) => e).toList(),
     );
-    return response.body;
+    final corpo = response.body;
+    if (corpo == null) return null;
+    // videoaulas: subcolecao sem videos (ex.: "00 Questoes por video", so PDFs) nao aparece na grade
+    final itens = corpo.items.where((e) => !(e is FolderModel && e.childCount == 0)).toList();
+    if (itens.length == corpo.items.length) return corpo;
+    return ServerQueryResult(
+      items: itens,
+      totalRecordCount: (corpo.totalRecordCount ?? itens.length) - (corpo.items.length - itens.length),
+      startIndex: corpo.startIndex,
+    );
   }
 
   Future<ServerQueryResult?> _loadPlaylistItems({ViewModel? viewModel, String? id, int? startIndex, int? limit}) async {
