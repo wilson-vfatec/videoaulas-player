@@ -607,12 +607,12 @@ class BotaoExpandirTudo extends ConsumerWidget {
     });
     final cor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75);
     return IconButton(
-      tooltip: algumAberto ? 'Recolher tudo' : 'Expandir tudo',
+      tooltip: algumAberto ? 'Fechar todas as pastas' : 'Abrir todas as pastas',
       visualDensity: VisualDensity.compact,
       iconSize: 18,
       constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
       padding: EdgeInsets.zero,
-      icon: Icon(algumAberto ? Icons.unfold_less : Icons.unfold_more, color: cor),
+      icon: Icon(algumAberto ? Icons.unfold_less_rounded : Icons.unfold_more_rounded, color: cor),
       onPressed: () => menuExpandirTudo(ref, secao, !algumAberto),
     );
   }

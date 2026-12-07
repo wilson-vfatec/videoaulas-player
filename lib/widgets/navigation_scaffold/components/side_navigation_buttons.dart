@@ -549,44 +549,47 @@ class LabelDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75);
-    final texto = Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: cor));
-    return Row(
-      children: [
-        if (shouldExpand)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: aoAlternar == null
-                  ? texto
-                  : Tooltip(
-                      message: recolhido ? 'Expandir' : 'Recolher',
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(6),
-                        onTap: aoAlternar,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            texto,
-                            const SizedBox(width: 2),
-                            Icon(recolhido ? Icons.chevron_right : Icons.expand_more, size: 18, color: cor),
-                          ]),
-                        ),
-                      ),
-                    ),
-            ),
-          ),
-        if (shouldExpand && aoLado != null && !recolhido) aoLado!, // so com a secao aberta
-        const SizedBox(width: 8),
-        Expanded(
-          child: Divider(
-            indent: shouldExpand ? 0 : 16,
-            endIndent: action != null ? 0 : 16,
-          ),
+    // videoaulas.online: cabecalho da secao no mesmo padrao das pastas (seta a esquerda, linha inteira clicavel);
+    // "Expandir/Recolher tudo" e "..." ficam a direita (pedido do usuario em 06/12/2026: estava estranho)
+    final cs = Theme.of(context).colorScheme;
+    final cor = cs.onSurface.withValues(alpha: 0.75);
+    final texto = Text(label.toUpperCase(),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: cor, fontWeight: FontWeight.w700, letterSpacing: 1.1));
+    if (!shouldExpand) {
+      return const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider());
+    }
+    final cabeca = Row(children: [
+      if (aoAlternar != null) ...[
+        AnimatedRotation(
+          turns: recolhido ? 0 : 0.25,
+          duration: const Duration(milliseconds: 150),
+          child: Icon(Icons.chevron_right, size: 20, color: cor),
         ),
-        if (action != null && shouldExpand) action!,
+        const SizedBox(width: 4),
       ],
+      texto,
+      const SizedBox(width: 10),
+      const Expanded(child: Divider()),
+    ]);
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, top: 4, bottom: 2),
+      child: Row(children: [
+        Expanded(
+          child: aoAlternar == null
+              ? Padding(padding: const EdgeInsets.only(left: 4), child: cabeca)
+              : Tooltip(
+                  message: recolhido ? 'Mostrar $label' : 'Esconder $label',
+                  waitDuration: const Duration(milliseconds: 600),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: aoAlternar,
+                    child: Padding(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4), child: cabeca),
+                  ),
+                ),
+        ),
+        if (aoLado != null && !recolhido) aoLado!, // so com a secao aberta
+        if (action != null) action!,
+      ]),
     );
   }
 }
