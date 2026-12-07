@@ -43,7 +43,10 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
   bool show = false;
   bool showOverwrite = false;
   late RestartableTimerController timerController =
-      RestartableTimerController(const Duration(seconds: 30), const Duration(milliseconds: 33), onTimeout: onTimeOut);
+      RestartableTimerController(const Duration(seconds: 5), const Duration(milliseconds: 33), onTimeout: onTimeOut);
+  // videoaulas.online: "A seguir" so quando a aula termina (antes: 32 s antes do fim, contagem de 30 s);
+  // contagem de 5 s, com Assistir agora / Cancelar (pedido do usuario em 06/12/2026)
+  static const _fim = Duration(milliseconds: 1500);
 
   void onTimeOut() {
     timerController.cancel();
@@ -60,8 +63,9 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
     if (nextUp == null) return;
     if (show) return;
     if (showOverwrite) return;
-    if (!model.playing) return;
-    if (model.buffering) return;
+    final acabou = (model.completed || (model.duration - model.position).abs() < _fim);
+    if (!model.playing && !acabou) return;
+    if (model.buffering && !acabou) return;
 
     setState(() {
       show = true;
@@ -88,7 +92,7 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
     final credits = ref.read(playBackModel)?.mediaSegments?.outro;
 
     if (nextType == AutoNextType.static || credits == null) {
-      if ((model.duration - model.position).abs() < const Duration(seconds: 32)) {
+      if ((model.completed || (model.duration - model.position).abs() < _fim)) {
         showNextScreen(model);
         return;
       }
@@ -101,7 +105,7 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
           showNextScreen(model);
           return;
         }
-      } else if ((model.duration - model.position).abs() < const Duration(seconds: 32)) {
+      } else if ((model.completed || (model.duration - model.position).abs() < _fim)) {
         showNextScreen(model);
         return;
       }
@@ -216,6 +220,17 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
                                 ),
                               ),
                             ),
+                            Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+                              FilledButton.icon(
+                                onPressed: () => onTimeOut(),
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                label: const Text('Assistir agora'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () => hideNextUp(),
+                                child: const Text('Cancelar'),
+                              ),
+                            ]),
                           ].addInBetween(const SizedBox(
                             height: 8,
                             width: 8,

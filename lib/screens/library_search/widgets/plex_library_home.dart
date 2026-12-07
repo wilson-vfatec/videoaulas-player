@@ -353,7 +353,7 @@ final assistidosColecaoProvider = FutureProvider.autoDispose.family<List<ItemBas
       includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
       sortBy: [ItemSortBy.dateplayed],
       sortOrder: [SortOrder.descending],
-      limit: 20,
+      limit: 150,
       enableUserData: true,
       enableImageTypes: [ImageType.primary, ImageType.thumb],
       imageTypeLimit: 1,
@@ -370,12 +370,13 @@ final assistidosColecaoProvider = FutureProvider.autoDispose.family<List<ItemBas
 class _AssistidosColecao extends ConsumerWidget {
   final String parentId;
   final String? semId; // a aula que ja esta no destaque
-  const _AssistidosColecao({required this.parentId, this.semId});
+  final bool Function(ItemBaseModel)? daSecao; // so as aulas da secao/colecao selecionada
+  const _AssistidosColecao({required this.parentId, this.semId, this.daSecao});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final itens = (ref.watch(assistidosColecaoProvider(parentId)).value ?? const <ItemBaseModel>[])
-        .where((e) => e.id != semId)
+        .where((e) => e.id != semId && (daSecao?.call(e) ?? true))
         .take(10)
         .toList();
     if (itens.isEmpty) return const SizedBox.shrink();
@@ -394,6 +395,37 @@ class _AssistidosColecao extends ConsumerWidget {
           height: cardW * 9 / 16 + 52,
           contentPadding: EdgeInsetsDirectional.only(start: start, end: 24).resolve(Directionality.of(context)),
           itemBuilder: (context, i) => _PlexCard(item: itens[i], width: cardW),
+        ),
+      );
+    });
+  }
+}
+
+/// videoaulas.online: todas as aulas da secao selecionada, na ordem, a partir da aula atual
+class _AulasDaSecao extends StatelessWidget {
+  final String titulo;
+  final List<ItemBaseModel> aulas;
+  final String atual;
+  const _AulasDaSecao({required this.titulo, required this.aulas, required this.atual});
+
+  @override
+  Widget build(BuildContext context) {
+    final start = AdaptiveLayout.of(context).sideBarWidth + 24;
+    final i0 = aulas.indexWhere((e) => e.id == atual);
+    return LayoutBuilder(builder: (context, c) {
+      const gap = 8.0;
+      final avail = c.maxWidth - start - 24;
+      final cols = ((avail + gap) / (200 + gap)).floor().clamp(3, 12);
+      final cardW = (avail - gap * (cols - 1)) / cols;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: HorizontalList<ItemBaseModel>(
+          label: '$titulo (${aulas.length})',
+          items: aulas,
+          startIndex: i0 > 0 ? i0 : null,
+          height: cardW * 9 / 16 + 52,
+          contentPadding: EdgeInsetsDirectional.only(start: start, end: 24).resolve(Directionality.of(context)),
+          itemBuilder: (context, i) => _PlexCard(item: aulas[i], width: cardW),
         ),
       );
     });
@@ -445,12 +477,25 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
     final idxOnde = aulas.indexWhere((e) => e.id == onde.item.id);
     final sel = (_sel != null && _sel! < aulas.length) ? _sel : null;
     final mostra = sel == null || sel == idxOnde ? onde : OndeParou(aulas[sel], false);
+    int feitas(List<ItemBaseModel> l) => l.where((e) => e.userData.played).length;
+    final nomeSecao = onde.item is EpisodeModel ? (onde.item as EpisodeModel).seriesName ?? '' : '';
+    final progresso = [
+      if (aulas.length > 1 && aulas.length < todas.length && nomeSecao.isNotEmpty)
+        (nomeSecao.split(RegExp(r'\s{2,}| - ')).first, feitas(aulas), aulas.length),
+      if (todas.length > 1) ('Curso', feitas(todas), todas.length),
+    ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _destaque(context, ref, mostra,
           navegando: sel != null && sel != idxOnde,
           pos: sel ?? idxOnde,
-          total: aulas.length),
-      _AssistidosColecao(parentId: parentId, semId: onde.item.id),
+          total: aulas.length,
+          progresso: progresso),
+      _AssistidosColecao(parentId: parentId, semId: onde.item.id, daSecao: (e) => secao(e) == secao(onde.item)),
+      if (aulas.length > 1 && aulas.length < todas.length)
+        _AulasDaSecao(
+          titulo: nomeSecao.isNotEmpty ? 'Aulas de ${nomeSecao.split(RegExp(r'\s{2,}| - ')).first}' : 'Aulas desta seção',
+          aulas: aulas,
+          atual: onde.item.id),
     ]);
   }
 
@@ -497,7 +542,7 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
   }
 
   Widget _destaque(BuildContext context, WidgetRef ref, OndeParou onde,
-      {bool navegando = false, int pos = -1, int total = 0}) {
+      {bool navegando = false, int pos = -1, int total = 0, List<(String, int, int)> progresso = const []}) {
     final item = onde.item;
     final cs = Theme.of(context).colorScheme;
     final sub = item is EpisodeModel ? item.seriesName : null;
@@ -546,6 +591,27 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
                                 ? 'Assistir a próxima aula'
                                 : 'Continuar de onde parou'),
                   ),
+                  // videoaulas.online: progresso da secao e do curso (aulas concluidas)
+                  for (final (rot, f, t) in progresso)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Row(mainAxisSize: MainAxisSize.min, spacing: 10, children: [
+                        SizedBox(
+                          width: 150,
+                          child: LinearProgressIndicator(
+                            value: t == 0 ? 0 : f / t,
+                            minHeight: 6,
+                            borderRadius: BorderRadius.circular(3),
+                            backgroundColor: cs.surfaceContainerHighest,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text('$rot: $f de $t aulas concluídas (${t == 0 ? 0 : (f * 100 / t).round()}%)',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                        ),
+                      ]),
+                    ),
                   if (total > 1 && pos >= 0) ...[
                     const SizedBox(height: 4),
                     Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
