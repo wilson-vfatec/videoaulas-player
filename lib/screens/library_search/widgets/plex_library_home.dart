@@ -451,7 +451,6 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
     final progresso = [
       if (aulas.length > 1 && aulas.length < todas.length && nomeSecao.isNotEmpty)
         (nomeSecao.split(RegExp(r'\s{2,}| - ')).first, feitas(aulas), aulas.length),
-      if (todas.length > 1) ('Curso', feitas(todas), todas.length),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _destaque(context, ref, mostra,

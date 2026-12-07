@@ -1080,7 +1080,7 @@ class _ArvoreGrupoState extends ConsumerState<_ArvoreGrupo> {
             borderRadius: BorderRadius.circular(10),
             onTap: widget.aoAlternar,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 9, 8, 9),
+              padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
               child: Row(children: [
                 Icon(widget.recolhido ? Icons.chevron_right : Icons.expand_more, size: 18, color: cor),
                 const SizedBox(width: 4),
