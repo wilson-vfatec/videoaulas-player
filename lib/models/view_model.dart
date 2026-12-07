@@ -163,10 +163,16 @@ class ViewModel {
       );
       return;
     }
+    // videoaulas.online: cursos com subcolecoes (subpastas no NAS, ex.: 3D "01 Contabilidade Introdutoria I")
+    // abrem pelas pastas em vez da lista corrida de todas as aulas (pedido do usuario em 07/12/2026)
+    final porPastas = collectionType == CollectionType.movies && subcolecoesPorPasta.any(name.startsWith);
     context.pushRoute(
       LibrarySearchRoute(
         parentId: [id],
-      ).withFilter(collectionType.defaultFilters),
+      ).withFilter(porPastas
+          ? collectionType.defaultFilters.copyWith(
+              recursive: false, types: {FladderItemType.folder: true, FladderItemType.movie: true, FladderItemType.video: true})
+          : collectionType.defaultFilters),
     );
   }
 
@@ -244,3 +250,6 @@ class ViewModel {
     return 'ViewModel(name: $name, id: $id, serverId: $serverId, dateCreated: $dateCreated, canDelete: $canDelete, canDownload: $canDownload, parentId: $parentId, collectionType: $collectionType, playAccess: $playAccess, recentlyAdded: $recentlyAdded, childCount: $childCount)';
   }
 }
+
+/// videoaulas.online: bibliotecas que abrem pelas subpastas (subcolecoes).
+const subcolecoesPorPasta = ['3D · Contab. Geral', '3D · Contab. Avançada'];

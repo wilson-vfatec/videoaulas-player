@@ -6,6 +6,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
@@ -113,10 +114,10 @@ class PosterWidget extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(poster.name,
-                        maxLines: 1,
+                        maxLines: poster is FolderModel ? 2 : 1, // videoaulas.online: subcolecao com o nome inteiro
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w400)),
-                    if (maxLines > 1)
+                    if (maxLines > 1 && poster is! FolderModel)
                       Text(
                           switch (poster) {
                             EpisodeModel e => e.seriesName ?? "",
@@ -147,7 +148,7 @@ class PosterWidget extends ConsumerWidget {
                               }
                           : null,
                       text: poster.title,
-                      maxLines: 1,
+                      maxLines: poster is FolderModel ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w500, fontSize: 14),
                     ),

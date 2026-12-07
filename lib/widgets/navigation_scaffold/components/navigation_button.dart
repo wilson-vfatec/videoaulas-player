@@ -94,7 +94,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                             ? EdgeInsetsGeometry.zero
                             : const EdgeInsets.symmetric(vertical: 2, horizontal: 10), // videoaulas.online: menu mais compacto
                         child: SizedBox(
-                          height: widget.customIcon != null ? 60 : 30,
+                          height: widget.customIcon != null ? 60 : 24,
                           child: Row(
                             spacing: 4,
                             mainAxisAlignment: MainAxisAlignment.center,

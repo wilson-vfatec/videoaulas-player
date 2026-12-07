@@ -297,6 +297,7 @@ final ultimaAulaProvider = FutureProvider.autoDispose.family<OndeParou?, String>
       sortOrder: [SortOrder.descending],
       limit: 5,
       enableUserData: true,
+      fields: [ItemFields.parentid],
       enableImageTypes: [ImageType.primary, ImageType.thumb],
       imageTypeLimit: 1,
     );
@@ -312,6 +313,7 @@ final ultimaAulaProvider = FutureProvider.autoDispose.family<OndeParou?, String>
         sortBy: [ItemSortBy.seriessortname, ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname],
         limit: 1,
         enableUserData: true,
+      fields: [ItemFields.parentid],
         enableImageTypes: [ImageType.primary, ImageType.thumb],
         imageTypeLimit: 1,
       );
@@ -328,6 +330,7 @@ final ultimaAulaProvider = FutureProvider.autoDispose.family<OndeParou?, String>
       includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
       sortBy: [ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname],
       enableUserData: true,
+      fields: [ItemFields.parentid],
       enableImageTypes: [ImageType.primary, ImageType.thumb],
       imageTypeLimit: 1,
     );
@@ -355,6 +358,7 @@ final assistidosColecaoProvider = FutureProvider.autoDispose.family<List<ItemBas
       sortOrder: [SortOrder.descending],
       limit: 150,
       enableUserData: true,
+      fields: [ItemFields.parentid],
       enableImageTypes: [ImageType.primary, ImageType.thumb],
       imageTypeLimit: 1,
     );
@@ -413,6 +417,7 @@ final aulasColecaoProvider = FutureProvider.autoDispose.family<List<ItemBaseMode
       includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie],
       sortBy: [ItemSortBy.seriessortname, ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname],
       enableUserData: true,
+      fields: [ItemFields.parentid],
       enableImageTypes: [ImageType.primary, ImageType.thumb],
       imageTypeLimit: 1,
     );
@@ -537,11 +542,6 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
                         style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
                   Text(item.name, style: Theme.of(context).textTheme.titleLarge, maxLines: 2, overflow: TextOverflow.ellipsis),
                   if (sub != null && sub.isNotEmpty) Text(sub, style: TextStyle(color: cs.onSurfaceVariant)),
-                  if ((!onde.proxima || navegando) && progress > 0 && !item.userData.played)
-                    SizedBox(
-                      width: 260,
-                      child: LinearProgressIndicator(value: (progress / 100).clamp(0.0, 1.0).toDouble(), minHeight: 4),
-                    ),
                   const SizedBox(height: 6),
                   FilledButton.icon(
                     onPressed: () => item.play(context, ref),
