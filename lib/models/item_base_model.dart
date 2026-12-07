@@ -409,7 +409,8 @@ enum FladderItemType {
         FladderItemType.video => 0.8,
         FladderItemType.photo => 0.8,
         FladderItemType.photoAlbum => 0.8,
-        FladderItemType.folder => 0.8,
+        // videoaulas.online: subcolecao (pasta) no mesmo cartao 16:9 das aulas (pedido de 07/12/2026)
+        FladderItemType.folder => 16 / 9,
         FladderItemType.musicAlbum => 0.8,
         FladderItemType.musicArtist => 0.8,
         FladderItemType.audio => 0.8,
