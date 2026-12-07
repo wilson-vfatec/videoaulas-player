@@ -124,7 +124,8 @@ class LibraryViews extends ConsumerWidget {
           final usable = width - AdaptiveLayout.of(context).sideBarWidth - 48;
           final cellWidth = wide ? 0.0 : (width / posterSize).floorToDouble();
           final crossAxisCount = wide
-              ? ((usable + 16) / (300 + 16)).floor().clamp(2, 7)
+              // no celular (tela estreita) uma coluna so: cartao largo, facil de tocar (pedido de 07/12/2026)
+              ? ((usable + 16) / (300 + 16)).floor().clamp(width < 600 ? 1 : 2, 7)
               : ((width / cellWidth).floor()).clamp(2, 10);
           final wideCellW = (usable - 16 * (crossAxisCount - 1)) / crossAxisCount;
           return GridFocusTraveler(

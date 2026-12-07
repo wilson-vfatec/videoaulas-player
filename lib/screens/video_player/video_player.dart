@@ -17,6 +17,7 @@ import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/screens/video_player/components/video_player_guide_wrapper.dart';
 import 'package:fladder/screens/video_player/components/video_player_next_wrapper.dart';
+import 'package:fladder/screens/video_player/components/painel_aulas.dart';
 import 'package:fladder/screens/video_player/video_player_controls.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/themes_data.dart';
@@ -84,6 +85,8 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
   // videoaulas.online: situacao do NAS (gravada na VPS a cada 5 min pelo videoaulas-nas-vigia.py).
   // Com o NAS fora o video so fica carregando: mostra o aviso em vez disso.
   Timer? _nasTimer;
+  // videoaulas.online: coluna de aulas ao lado do video (null = automatico: aberta em tela larga)
+  static bool? _painelAberto;
   DateTime? _nasForaDesde;
 
   Future<void> _conferirNas() async {
@@ -209,7 +212,13 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                 }
                 lastScale = 0.0;
               },
-              child: Stack(children: [
+              child: LayoutBuilder(builder: (context, caixa) {
+               final largo = caixa.maxWidth >= 1000;
+               final temPainel = currentPlaybackModel is! TvPlaybackModel;
+               final aberto = temPainel && (_painelAberto ?? largo);
+               final painelW = largo ? 360.0 : (caixa.maxWidth * 0.85).clamp(260.0, 360.0);
+               final painel = PainelAulas(aoFechar: () => setState(() => _painelAberto = false));
+               final palco = Stack(children: [
                 if (!kIsWeb && ref.watch(videoPlayerSettingsProvider.select((value) => value.ambientBlur)))
                   AmbientBlur(
                     child: playerController.videoWidget(
@@ -232,11 +241,51 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                     ),
                 },
                 if (_nasForaDesde != null) _AvisoNasFora(desde: _nasForaDesde!),
-              ]),
+                if (temPainel && !aberto)
+                  Positioned(
+                    right: 0,
+                    top: caixa.maxHeight * 0.38,
+                    child: _AbaAulas(aoAbrir: () => setState(() => _painelAberto = true)),
+                  ),
+                if (aberto && !largo)
+                  Positioned(top: 0, bottom: 0, right: 0, width: painelW, child: painel),
+              ]);
+               if (!aberto || !largo) return palco;
+               return Row(children: [Expanded(child: palco), SizedBox(width: painelW, child: painel)]);
+              }),
             ),
           ),
         ),
        ),
+      ),
+    );
+  }
+}
+
+/// videoaulas.online: aba na borda direita para abrir a lista de aulas
+class _AbaAulas extends StatelessWidget {
+  final VoidCallback aoAbrir;
+  const _AbaAulas({required this.aoAbrir});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Aulas desta seção',
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(8)),
+        child: InkWell(
+          onTap: aoAbrir,
+          borderRadius: const BorderRadius.horizontal(left: Radius.circular(8)),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.chevron_left_rounded, color: Colors.white70),
+              SizedBox(height: 4),
+              Icon(Icons.format_list_bulleted_rounded, color: Colors.white70, size: 20),
+            ]),
+          ),
+        ),
       ),
     );
   }

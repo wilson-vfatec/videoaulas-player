@@ -165,7 +165,9 @@ class ViewModel {
     }
     // videoaulas.online: cursos com subcolecoes (subpastas no NAS, ex.: 3D "01 Contabilidade Introdutoria I")
     // abrem pelas pastas em vez da lista corrida de todas as aulas (pedido do usuario em 07/12/2026)
-    final porPastas = collectionType == CollectionType.movies && subcolecoesPorPasta.any(name.startsWith);
+    // padronizacao (07/12/2026): toda biblioteca de aulas em pastas abre pelas subcolecoes; as de pasta
+    // unica mostram as aulas direto (o filtro inclui movie/video). Series (Nata) seguem como estao.
+    final porPastas = collectionType == CollectionType.movies;
     context.pushRoute(
       LibrarySearchRoute(
         parentId: [id],

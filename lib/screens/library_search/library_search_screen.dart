@@ -626,7 +626,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                         if (libraryRoot != null) const SliverToBoxAdapter(child: SizedBox(height: 12)),
                         if (playlistAberta != null)
                           SliverToBoxAdapter(child: _CabecalhoPlaylist(playlist: playlistAberta)),
-                        if (libraryRoot == null && playlistAberta == null)
+                        if (libraryRoot == null && playlistAberta == null && pastaAberta == null)
                         PinnedHeaderSliver(
                           child: HideOnScroll(
                             controller: scrollController,
@@ -694,8 +694,19 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                           ),
                         if (libraryRoot != null)
                           SliverToBoxAdapter(child: UltimaAulaBanner(parentId: libraryRoot.id)),
-                        if (pastaAberta != null)
+                        // videoaulas.online: subcolecao aberta com o mesmo cabecalho do curso (padronizacao)
+                        if (pastaAberta != null) ...[
+                          const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                          SliverToBoxAdapter(
+                            child: PlexLibraryHeader(
+                              title: pastaAberta.name,
+                              itemId: pastaAberta.id,
+                              recommended: false,
+                              onChanged: (_) {},
+                            ),
+                          ),
                           SliverToBoxAdapter(child: UltimaAulaBanner(parentId: pastaAberta.id)),
+                        ],
                         if (showPlexRows)
                           PlexLibraryRows(parentId: libraryRoot.id, libraryName: libraryRoot.name)
                         else ...[

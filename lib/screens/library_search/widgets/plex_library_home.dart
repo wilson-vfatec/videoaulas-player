@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:auto_route/auto_route.dart';
 // videoaulas.online: aba "Recomendado" da biblioteca, no estilo do Plex.
@@ -118,7 +119,16 @@ class PlexLibraryHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: cs.onSurface)),
           ),
-          if (itemId != null) BotaoMateriais(itemId: itemId!),
+          if (itemId != null) ...[
+            // videoaulas.online: busca so nas aulas deste curso (pedido do usuario em 07/12/2026)
+            OutlinedButton.icon(
+              onPressed: () => showDialog(context: context, builder: (_) => BuscaNoCurso(parentId: itemId!, titulo: title)),
+              icon: const Icon(Icons.search_rounded, size: 20),
+              label: const Text('Buscar no curso'),
+            ),
+            const SizedBox(width: 8),
+            BotaoMateriais(itemId: itemId!),
+          ],
 
         ],
       ),
@@ -630,5 +640,179 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
         }),
       ),
     );
+  }
+}
+
+
+final buscaCursoProvider =
+    FutureProvider.family<List<ItemBaseModel>, (String, String)>((ref, args) async {
+  final (parentId, termo) = args;
+  final api = ref.read(jellyApiProvider);
+  final r = await api.api.usersUserIdItemsGet(
+    userId: api.account?.id,
+    parentId: parentId,
+    recursive: true,
+    searchTerm: termo,
+    includeItemTypes: [BaseItemKind.episode, BaseItemKind.movie, BaseItemKind.video],
+    sortBy: [ItemSortBy.seriessortname, ItemSortBy.parentindexnumber, ItemSortBy.indexnumber, ItemSortBy.sortname],
+    limit: 60,
+    fields: [ItemFields.parentid],
+    enableUserData: true,
+    enableImageTypes: [ImageType.primary, ImageType.thumb],
+    imageTypeLimit: 1,
+  );
+  return (r.body?.items ?? []).map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList();
+});
+
+/// videoaulas.online: busca dentro do curso - digita parte do nome ("dividendos") e vai direto a aula.
+class BuscaNoCurso extends ConsumerStatefulWidget {
+  final String parentId;
+  final String titulo;
+  const BuscaNoCurso({required this.parentId, required this.titulo, super.key});
+
+  @override
+  ConsumerState<BuscaNoCurso> createState() => _BuscaNoCursoState();
+}
+
+class _BuscaNoCursoState extends ConsumerState<BuscaNoCurso> {
+  final _ctl = TextEditingController();
+  Timer? _espera;
+  List<ItemBaseModel> _res = [];
+  bool _buscando = false;
+  String _ultimo = '';
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _digitou(String t) {
+    _espera?.cancel();
+    _espera = Timer(const Duration(milliseconds: 300), () => _buscar(t.trim()));
+  }
+
+  Future<void> _buscar(String t) async {
+    _ultimo = t;
+    if (t.length < 2) {
+      setState(() => _res = []);
+      return;
+    }
+    setState(() => _buscando = true);
+    try {
+      final lista = await ref.read(buscaCursoProvider((widget.parentId, t)).future);
+      if (!mounted || t != _ultimo) return;
+      setState(() => _res = lista);
+    } catch (_) {
+      if (mounted) setState(() => _res = []);
+    } finally {
+      if (mounted) setState(() => _buscando = false);
+    }
+  }
+
+  String _pasta(ItemBaseModel e) {
+    if (e is EpisodeModel) return e.seriesName ?? '';
+    final pid = e.parentId;
+    if (pid == null || pid == widget.parentId) return '';
+    return ref.watch(nomePastaProvider(pid)).value ?? '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = _ctl.text.trim();
+    return Dialog(
+      insetPadding: const EdgeInsets.all(32),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760, maxHeight: 640),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _ctl,
+                  autofocus: true,
+                  onChanged: _digitou,
+                  onSubmitted: (v) {
+                    if (_res.isNotEmpty) _abrir(_res.first);
+                  },
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    hintText: 'Buscar aula em ${widget.titulo}…',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    suffixIcon: _buscando
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                        : null,
+                  ),
+                ),
+              ),
+              IconButton(icon: const Icon(Icons.close), tooltip: 'Fechar', onPressed: () => Navigator.pop(context)),
+            ]),
+          ),
+          if (t.length >= 2 && !_buscando && _res.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('Nenhuma aula com "$t" neste curso.', style: TextStyle(color: cs.onSurfaceVariant)),
+            ),
+          if (t.length < 2)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('Digite parte do nome da aula ou da pasta (ex.: dividendos).',
+                  style: TextStyle(color: cs.onSurfaceVariant)),
+            ),
+          if (_res.isNotEmpty)
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: const EdgeInsets.only(bottom: 12),
+                itemCount: _res.length,
+                itemBuilder: (context, i) {
+                  final e = _res[i];
+                  final pasta = _pasta(e);
+                  final prog = e.userData.progress;
+                  return ListTile(
+                    onTap: () => _abrir(e),
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: SizedBox(
+                        width: 112,
+                        height: 63,
+                        child: Stack(fit: StackFit.expand, children: [
+                          FladderImage(
+                            image: e.images?.primary ?? e.images?.thumb,
+                            fit: BoxFit.cover,
+                            placeHolder: Icon(Icons.play_circle_outline, color: cs.onSurfaceVariant),
+                          ),
+                          if (prog > 0 && !e.userData.played)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: LinearProgressIndicator(
+                                  value: (prog / 100).clamp(0.0, 1.0).toDouble(), minHeight: 3, backgroundColor: Colors.black54),
+                            ),
+                        ]),
+                      ),
+                    ),
+                    title: Text(e.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    subtitle: pasta.isEmpty ? null : Text(pasta, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: e.userData.played
+                        ? Tooltip(message: 'Já assistida', child: Icon(Icons.check_circle, color: cs.primary))
+                        : const Icon(Icons.play_arrow_rounded),
+                  );
+                },
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  void _abrir(ItemBaseModel e) {
+    Navigator.pop(context);
+    e.play(context, ref);
   }
 }
