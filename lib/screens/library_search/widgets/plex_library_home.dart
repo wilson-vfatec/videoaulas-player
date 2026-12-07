@@ -14,6 +14,7 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
 import 'package:fladder/screens/materiais/materiais.dart';
+import 'package:fladder/widgets/shared/alternar_selo.dart';
 import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 
 class PlexRowData {
@@ -249,7 +250,19 @@ class _PlexCardState extends ConsumerState<_PlexCard> {
                               ),
                             ),
                           if (item.userData.played)
-                            Positioned(top: 6, right: 6, child: Icon(Icons.check_circle, size: 20, color: cs.primary)),
+                            Positioned(
+                                top: 6,
+                                right: 6,
+                                child: AlternarSelo(
+                                  item: item,
+                                  tipo: SeloTipo.assistido,
+                                  aoMudar: (_) {
+                                    ref.invalidate(assistidosColecaoProvider);
+                                    ref.invalidate(aulasColecaoProvider);
+                                    ref.invalidate(ultimaAulaProvider);
+                                  },
+                                  child: Icon(Icons.check_circle, size: 20, color: cs.primary),
+                                )),
                         ],
                       ),
                     ),

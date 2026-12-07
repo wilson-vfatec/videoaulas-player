@@ -9,6 +9,8 @@ import 'package:fladder/theme.dart';
 import 'package:fladder/util/humanize_duration.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/status_card.dart';
+import 'package:fladder/widgets/shared/alternar_selo.dart';
+import 'package:fladder/models/items/item_shared_models.dart';
 
 class SelectedPosterOverlay extends StatelessWidget {
   final ItemBaseModel poster;
@@ -114,10 +116,12 @@ class ProgressOverlay extends StatelessWidget {
 class UnplayedWatchedOverlay extends StatelessWidget {
   final ItemBaseModel poster;
   final EdgeInsets padding;
+  final void Function(UserData? novo)? aoMudar;
 
   const UnplayedWatchedOverlay({
     required this.poster,
     this.padding = const EdgeInsets.all(6),
+    this.aoMudar,
     super.key,
   });
 
@@ -128,8 +132,7 @@ class UnplayedWatchedOverlay extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return IgnorePointer(
-      child: Align(
+    final selo = Align(
         alignment: Alignment.topRight,
         child: StatusCard(
           color: Theme.of(context).colorScheme.primaryContainer,
@@ -155,8 +158,15 @@ class UnplayedWatchedOverlay extends StatelessWidget {
             },
           ),
         ),
-      ),
-    );
+      );
+    // videoaulas.online: o ✓ de assistida e clicavel (desmarca); o "parcial" continua so informativo
+    if (unplayedState case Played()) {
+      return Align(
+        alignment: Alignment.topRight,
+        child: AlternarSelo(item: poster, tipo: SeloTipo.assistido, aoMudar: aoMudar, child: selo),
+      );
+    }
+    return IgnorePointer(child: selo);
   }
 }
 
@@ -243,8 +253,12 @@ class BottomOverlaysContainer extends StatelessWidget {
   final double progressHeight;
   final FladderItemType itemType;
   final EdgeInsets progressPadding;
+  final ItemBaseModel? item; // videoaulas.online: com item, a estrela de favorito e clicavel
+  final void Function(UserData? novo)? aoMudar;
 
   const BottomOverlaysContainer({
+    this.item,
+    this.aoMudar,
     required this.showFavourite,
     required this.showProgress,
     required this.progress,
@@ -261,7 +275,20 @@ class BottomOverlaysContainer extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (showFavourite) const FavouriteOverlay(),
+          if (showFavourite)
+            item == null
+                ? const FavouriteOverlay()
+                : Row(children: [
+                    AlternarSelo(
+                      item: item!,
+                      tipo: SeloTipo.favorito,
+                      aoMudar: aoMudar,
+                      child: const StatusCard(
+                        color: Colors.red,
+                        child: Icon(IconsaxPlusBold.star, size: 21, color: Colors.red),
+                      ),
+                    ),
+                  ]),
           if (showProgress && (progress > 0 && progress < 100) && itemType != FladderItemType.book)
             ProgressOverlay(
               progress: progress,

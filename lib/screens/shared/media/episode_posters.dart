@@ -24,6 +24,7 @@ import 'package:fladder/widgets/shared/horizontal_list.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/status_card.dart';
+import 'package:fladder/widgets/shared/alternar_selo.dart';
 
 class EpisodePosters extends ConsumerStatefulWidget {
   final List<EpisodeModel> episodes;
@@ -405,15 +406,22 @@ class EpisodePoster extends ConsumerWidget {
                           ),
                       },
                       if (episode.userData.isFavourite)
-                        const StatusCard(
-                          color: Colors.red,
-                          child: Icon(
-                            Icons.star_rounded,
+                        AlternarSelo(
+                          item: episode,
+                          tipo: SeloTipo.favorito,
+                          child: const StatusCard(
+                            color: Colors.red,
+                            child: Icon(
+                              Icons.star_rounded,
+                            ),
                           ),
                         ),
                       if (episode.userData.played)
-                        // videoaulas.online: marcacao bem visivel de aula ja assistida
-                        Container(
+                        // videoaulas.online: marcacao bem visivel de aula ja assistida (clique desmarca)
+                        AlternarSelo(
+                          item: episode,
+                          tipo: SeloTipo.assistido,
+                          child: Container(
                           margin: const EdgeInsets.all(6),
                           padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
@@ -422,7 +430,7 @@ class EpisodePoster extends ConsumerWidget {
                             boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
                           ),
                           child: const Icon(Icons.check_rounded, size: 18, color: Color(0xFF1F2326)),
-                        ),
+                        )),
                     ],
                   ),
                 ),

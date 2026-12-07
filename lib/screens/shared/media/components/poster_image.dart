@@ -145,6 +145,8 @@ class PosterImage extends ConsumerWidget {
             ),
           BottomOverlaysContainer(
             showFavourite: poster.userData.isFavourite,
+            item: poster,
+            aoMudar: onUserDataChanged,
             showProgress: true,
             progress: poster.progress,
             itemType: poster.type,
@@ -156,6 +158,7 @@ class PosterImage extends ConsumerWidget {
             ),
           UnplayedWatchedOverlay(
             poster: poster,
+            aoMudar: onUserDataChanged,
           ),
           VideoDurationOverlay(
             poster: poster,
