@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,8 +81,27 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
     if (giro != ref.read(giroVideoProvider)) ref.read(giroVideoProvider.notifier).state = giro;
   }
 
+  // videoaulas.online: situacao do NAS (gravada na VPS a cada 5 min pelo videoaulas-nas-vigia.py).
+  // Com o NAS fora o video so fica carregando: mostra o aviso em vez disso.
+  Timer? _nasTimer;
+  DateTime? _nasForaDesde;
+
+  Future<void> _conferirNas() async {
+    try {
+      final r = await web.window.fetch('/va-nas.json?t=${DateTime.now().millisecondsSinceEpoch}'.toJS).toDart;
+      if (!r.ok) return;
+      final j = (await r.json().toDart) as JSObject?;
+      if (j == null || !mounted) return;
+      final ok = (j.getProperty<JSBoolean?>('ok'.toJS))?.toDart ?? true;
+      final desde = (j.getProperty<JSNumber?>('desde'.toJS))?.toDartDouble;
+      final fora = ok ? null : DateTime.fromMillisecondsSinceEpoch(((desde ?? 0) * 1000).round());
+      if (fora != _nasForaDesde) setState(() => _nasForaDesde = fora);
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
+    _nasTimer?.cancel();
     if (_sensor != null) web.window.removeEventListener('deviceorientation', _sensor);
     if (_telaCheia != null) web.document.removeEventListener('fullscreenchange', _telaCheia);
     WidgetsBinding.instance.removeObserver(this);
@@ -105,6 +125,8 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
             .update((st) => st.copyWith(fullScreen: web.document.fullscreenElement != null));
       }).toJS;
       web.document.addEventListener('fullscreenchange', _telaCheia);
+      _conferirNas();
+      _nasTimer = Timer.periodic(const Duration(seconds: 30), (_) => _conferirNas());
       Future.microtask(() => ref
           .read(mediaPlaybackProvider.notifier)
           .update((st) => st.copyWith(fullScreen: web.document.fullscreenElement != null)));
@@ -208,7 +230,8 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                         if (errorPlaying) const _VideoErrorWidget(),
                       ],
                     ),
-                }
+                },
+                if (_nasForaDesde != null) _AvisoNasFora(desde: _nasForaDesde!),
               ]),
             ),
           ),
@@ -240,6 +263,49 @@ class _VideoErrorWidget extends StatelessWidget {
             style: Theme.of(context).textTheme.headlineMedium,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// videoaulas.online: aviso de "servidor de videos fora do ar" (NAS), por cima do video, sem bloquear os
+/// controles (Voltar continua funcionando). Some sozinho quando a VPS volta a enxergar o NAS.
+class _AvisoNasFora extends StatelessWidget {
+  final DateTime desde;
+  const _AvisoNasFora({required this.desde});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final h = desde.toLocal();
+    String dois(int n) => n.toString().padLeft(2, '0');
+    final hoje = DateTime.now();
+    final quando = (h.year == hoje.year && h.month == hoje.month && h.day == hoje.day)
+        ? 'desde as ${dois(h.hour)}:${dois(h.minute)}'
+        : 'desde ${dois(h.day)}/${dois(h.month)} as ${dois(h.hour)}:${dois(h.minute)}';
+    return IgnorePointer(
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 440),
+          margin: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.82),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cs.primary.withValues(alpha: 0.6)),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.cloud_off_rounded, size: 40, color: cs.primary),
+            const SizedBox(height: 10),
+            const Text('Servidor de vídeos temporariamente indisponível',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text('O armazenamento das aulas está fora do ar $quando. '
+                'A aula volta a tocar sozinha assim que ele voltar.',
+                textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 14)),
+          ]),
+        ),
       ),
     );
   }

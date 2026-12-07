@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:developer';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
@@ -41,6 +42,7 @@ final localConnectionAvailableProvider = StateProvider<bool>((ref) => false);
 @Riverpod(keepAlive: true)
 class ConnectivityStatus extends _$ConnectivityStatus {
   Timer? _debounceTimer;
+  Timer? _offlineRetry;
   int _probeId = 0;
   Completer<void>? _probeCompleter;
   DateTime? _lastProbe;
@@ -60,7 +62,14 @@ class ConnectivityStatus extends _$ConnectivityStatus {
       _handleHardwareChange(results);
     });
 
+    // videoaulas.online: no navegador o aviso de rede quase nunca dispara; uma falha momentanea deixava
+    // o app em "Offline" para sempre. Enquanto estiver offline, confere de novo a cada 20 s.
+    _offlineRetry = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (state == ConnectionState.offline) checkConnectivity(immediate: true);
+    });
+
     ref.onDispose(() {
+      _offlineRetry?.cancel();
       _debounceTimer?.cancel();
       subscription.cancel();
       _probeId++;
@@ -139,13 +148,17 @@ class ConnectivityStatus extends _$ConnectivityStatus {
 
       final remoteUrl = user.credentials.url;
       if (remoteUrl.isNotEmpty) {
-        final checkServer = await fetchSystemInfoDynamic(normalizeUrl(remoteUrl));
+        // videoaulas.online: 3 tentativas antes de declarar offline (rede movel oscila)
+        for (var tentativa = 0; tentativa < 3; tentativa++) {
+          if (tentativa > 0) await Future.delayed(const Duration(seconds: 2));
+          final checkServer = await fetchSystemInfoDynamic(normalizeUrl(remoteUrl));
 
-        if (_probeId != id) return;
+          if (_probeId != id) return;
 
-        if (checkServer != null) {
-          _updateState(candidateState, isLocal: false);
-          return;
+          if (checkServer != null) {
+            _updateState(candidateState, isLocal: false);
+            return;
+          }
         }
       }
 
@@ -186,7 +199,7 @@ Future<PublicSystemInfo?> fetchSystemInfoDynamic(String baseUrl) async {
     final uri = buildServerUriFromBase(baseUrl, pathSegments: const ['System', 'Info', 'Public']);
     if (uri == null) return null;
 
-    final response = await http.get(uri).timeout(const Duration(seconds: 2));
+    final response = await http.get(uri).timeout(Duration(seconds: kIsWeb ? 8 : 2));
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return PublicSystemInfo.fromJson(jsonDecode(response.body));

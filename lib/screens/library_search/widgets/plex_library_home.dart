@@ -438,7 +438,10 @@ class _UltimaAulaBannerState extends ConsumerState<UltimaAulaBanner> {
   Widget build(BuildContext context) {
     final onde = ref.watch(ultimaAulaProvider(parentId)).value;
     if (onde == null) return const SizedBox.shrink();
-    final aulas = ref.watch(aulasColecaoProvider(parentId)).value ?? const <ItemBaseModel>[];
+    // so as aulas da secao (capitulo/serie) da aula de onde parou; o total e o da secao
+    String secao(ItemBaseModel e) => e is EpisodeModel ? (e.seriesName ?? '') : (e.parentId ?? '');
+    final todas = ref.watch(aulasColecaoProvider(parentId)).value ?? const <ItemBaseModel>[];
+    final aulas = todas.where((e) => secao(e) == secao(onde.item)).toList();
     final idxOnde = aulas.indexWhere((e) => e.id == onde.item.id);
     final sel = (_sel != null && _sel! < aulas.length) ? _sel : null;
     final mostra = sel == null || sel == idxOnde ? onde : OndeParou(aulas[sel], false);
