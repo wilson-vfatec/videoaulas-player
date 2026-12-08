@@ -1097,14 +1097,15 @@ class _ArvoreGrupoState extends ConsumerState<_ArvoreGrupo> {
                   child: TextoComDica(widget.nome,
                       style: TextStyle(fontWeight: FontWeight.w600, color: cor, fontSize: 14)),
                 ),
-                if (admin && sobre && widget.acoes)
+                // videoaulas.online: o "⋮" do grupo fica sempre visivel (antes so ao passar o mouse; pedido de 08/12/2026)
+                if (admin && widget.acoes)
                   SizedBox(
                     height: 20,
                     child: PopupMenuButton<String>(
                       tooltip: 'Opções do grupo',
                       padding: EdgeInsets.zero,
                       iconSize: 18,
-                      iconColor: cor,
+                      iconColor: sobre ? cor : cor.withValues(alpha: 0.45),
                       icon: const Icon(Icons.more_vert),
                       onSelected: (v) => switch (v) {
                         'sub' => novoSubgrupo(context, ref, widget.secao, widget.caminho),
