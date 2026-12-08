@@ -67,11 +67,8 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
     if (!model.playing && !acabou) return;
     if (model.buffering && !acabou) return;
 
-    setState(() {
-      show = true;
-      timerController.reset();
-      timerController.play();
-    });
+    // videoaulas.online: nao comeca a proxima aula sozinho - pergunta na tela (pedido do usuario em 08/12/2026)
+    setState(() => show = true);
   }
 
   void determineShow(MediaPlaybackModel model) {
@@ -190,19 +187,13 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
                               children: [
                                 Expanded(
                                   child: Text(
-                                    context.localized.nextUp,
+                                    'Aula concluída · próxima aula',
                                     softWrap: false,
                                     overflow: TextOverflow.fade,
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleLarge
                                         ?.copyWith(fontWeight: FontWeight.bold, fontSize: 24.0),
-                                  ),
-                                ),
-                                SizedBox.square(
-                                  dimension: 45.0,
-                                  child: ProgressFloatingButton(
-                                    controller: timerController,
                                   ),
                                 ),
                               ].addInBetween(
@@ -224,11 +215,11 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
                               FilledButton.icon(
                                 onPressed: () => onTimeOut(),
                                 icon: const Icon(Icons.play_arrow_rounded),
-                                label: const Text('Assistir agora'),
+                                label: const Text('Assistir a próxima aula'),
                               ),
                               OutlinedButton(
                                 onPressed: () => hideNextUp(),
-                                child: const Text('Cancelar'),
+                                child: const Text('Ficar nesta aula'),
                               ),
                             ]),
                           ].addInBetween(const SizedBox(
