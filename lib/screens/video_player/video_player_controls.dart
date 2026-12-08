@@ -567,14 +567,20 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     ),
                     previousChapterButton(ref),
                     seekBackwardButton(ref),
-                    IconButton.filledTonal(
-                      iconSize: isPhone ? 32 : 38,
+                    // videoaulas.online: play/pausa redondo e cheio, com o triangulo bem desenhado (pedido de 08/12/2026)
+                    IconButton.filled(
+                      tooltip: playing ? 'Pausar' : 'Continuar',
+                      iconSize: isPhone ? 34 : 40,
+                      style: IconButton.styleFrom(
+                        shape: const CircleBorder(),
+                        padding: const EdgeInsets.all(10),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                      ),
                       onPressed: () {
                         ref.read(videoPlayerProvider).playOrPause();
                       },
-                      icon: Icon(
-                        playing ? IconsaxPlusBold.pause : IconsaxPlusBold.play,
-                      ),
+                      icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
                     ),
                     seekForwardButton(ref),
                     nextChapterButton(ref),

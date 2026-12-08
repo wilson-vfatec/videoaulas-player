@@ -251,8 +251,12 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                 if (aberto && !largo)
                   Positioned(top: 0, bottom: 0, right: 0, width: painelW, child: painel),
               ]);
-               if (!aberto || !largo) return palco;
-               return Row(children: [Expanded(child: palco), SizedBox(width: painelW, child: painel)]);
+               // sempre a mesma arvore (Row): abrir/fechar a lista nao recria o video, que seguia pausado (08/12/2026)
+               final lado = aberto && largo;
+               return Row(children: [
+                 Expanded(child: palco),
+                 SizedBox(width: lado ? painelW : 0, child: lado ? painel : null),
+               ]);
               }),
             ),
           ),
