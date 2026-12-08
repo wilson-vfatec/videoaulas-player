@@ -86,7 +86,8 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
   // Com o NAS fora o video so fica carregando: mostra o aviso em vez disso.
   Timer? _nasTimer;
   // videoaulas.online: coluna de aulas ao lado do video (null = automatico: aberta em tela larga)
-  static bool? _painelAberto;
+  // videoaulas.online: o player sempre abre com a lista de aulas recolhida (pedido de 08/12/2026); a aba lateral abre
+  bool _painelAberto = false;
   DateTime? _nasForaDesde;
 
   Future<void> _conferirNas() async {
@@ -215,7 +216,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
               child: LayoutBuilder(builder: (context, caixa) {
                final largo = caixa.maxWidth >= 1000;
                final temPainel = currentPlaybackModel is! TvPlaybackModel;
-               final aberto = temPainel && (_painelAberto ?? largo);
+               final aberto = temPainel && _painelAberto;
                final painelW = largo ? 360.0 : (caixa.maxWidth * 0.85).clamp(260.0, 360.0);
                final painel = PainelAulas(aoFechar: () => setState(() => _painelAberto = false));
                final palco = Stack(children: [
