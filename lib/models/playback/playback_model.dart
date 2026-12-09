@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:developer';
 
 import 'package:material_ui/material_ui.dart' hide ConnectionState;
@@ -6,6 +7,8 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:chopper/chopper.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' as http;
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
@@ -395,6 +398,11 @@ class PlaybackModelHelper {
           ref.read(videoPlayerSettingsProvider.select((value) => value.wantedPlayer == PlayerOptions.nativePlayer));
       final isExternalSub = newStreamModel?.currentSubStream?.isExternal == true;
 
+      // videoaulas.online: MP4 com o indice (moov) no fim faz o navegador baixar quase a aula toda antes de
+      // tocar. Nesse caso toca por remux (HLS, sem recodificar), que comeca logo; o servidor poe a aula na fila
+      // da correcao (pedido do usuario em 09/12/2026).
+      final semDireto = type == PlaybackType.transcode || await _indiceNoFim(ref, item.id);
+
       final Response<PlaybackInfoResponse> response = await api.itemsItemIdPlaybackInfoPost(
         itemId: item.id,
         body: PlaybackInfoDto(
@@ -405,8 +413,8 @@ class PlaybackModelHelper {
           autoOpenLiveStream: true,
           deviceProfile: type != PlaybackType.tv ? ref.read(videoProfileProvider) : null,
           userId: userId,
-          enableDirectPlay: type != PlaybackType.transcode,
-          enableDirectStream: type != PlaybackType.transcode,
+          enableDirectPlay: !semDireto,
+          enableDirectStream: !semDireto,
           alwaysBurnInSubtitleWhenTranscoding: isNativePlayer && isExternalSub,
           maxStreamingBitrate: qualityOptions.enabledFirst.keys.firstOrNull?.bitRate,
           mediaSourceId: newStreamModel?.currentVersionStream?.id,
@@ -649,5 +657,21 @@ class PlaybackModelHelper {
     if (newModel.runtimeType != playbackModel.runtimeType || newModel is TranscodePlaybackModel) {
       ref.read(videoPlayerProvider.notifier).loadPlaybackItem(newModel, currentPosition);
     }
+  }
+}
+
+// videoaulas.online: pergunta ao servidor se o MP4 tem o indice no fim (resposta rapida; em erro, segue normal).
+Future<bool> _indiceNoFim(Ref ref, String itemId) async {
+  if (!kIsWeb) return false;
+  final token = ref.read(userProvider)?.credentials.token ?? '';
+  if (token.isEmpty) return false;
+  try {
+    final r = await http
+        .get(Uri.base.resolve('mat/api/moov/$itemId'), headers: {'Authorization': 'MediaBrowser Token="$token"'})
+        .timeout(const Duration(seconds: 4));
+    if (r.statusCode != 200) return false;
+    return (jsonDecode(r.body) as Map)['fim'] == true;
+  } catch (_) {
+    return false;
   }
 }
