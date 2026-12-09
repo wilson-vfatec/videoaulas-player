@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -263,11 +265,24 @@ class _PlexTopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+          // videoaulas.online: no aplicativo de desktop (janela sem barra de titulo), botao minimizar
+          if (_ehDesktop)
+            IconButton(
+              tooltip: 'Minimizar',
+              onPressed: () => windowManager.minimize(),
+              icon: Icon(Icons.minimize_rounded, color: cs.onSurface, size: 22),
+            ),
         ],
       ),
     );
   }
 }
+
+bool get _ehDesktop =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.macOS);
 
 Future<void> _sair(BuildContext context, WidgetRef ref) async {
   final user = ref.read(userProvider);

@@ -10,7 +10,15 @@ const META = '/va-meta.json';
 const LIMITE = 5;
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  await self.clients.claim();
+  // apaga as aulas guardadas antes (o cache de videos foi desligado); os PDFs continuam
+  try {
+    const c = await caches.open(CACHE);
+    for (const k of await c.keys()) if (new URL(k.url).pathname.startsWith('/va/v/')) await c.delete(k);
+    const m = await lerMeta(c); m.v = []; await gravarMeta(c, m);
+  } catch (_) {}
+})()));
 
 async function lerMeta(c) {
   const r = await c.match(META);
@@ -134,11 +142,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
   if (e.request.headers.get('X-Va-Baixar')) return;   // download feito pela propria pagina: direto da rede
-  const mv = /^\/jf\/Videos\/([0-9a-f]+)\/stream(\.mp4)?$/i.exec(url.pathname);
-  if (mv && /^true$/i.test(url.searchParams.get('Static') || url.searchParams.get('static') || '')) {
-    e.respondWith(video(e, url, mv[1]).catch(() => fetch(e.request)));
-    return;
-  }
+  // videos: cache desligado a pedido do usuario em 08/12/2026 (o download em segundo plano disputava a internet
+  // com a propria aula). O navegador busca o video direto do servidor.
   if (/^\/mat\/f\/\d+\/[^/]+\/.+\.pdf$/i.test(url.pathname)) {
     e.respondWith(pdf(e, url).catch(() => fetch(e.request)));
   }
