@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/playback_queue_state.dart';
+import 'package:fladder/models/video_stream_model.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
@@ -67,6 +69,34 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     });
 
     subscriptions.add(subscription);
+    subscriptions.add(vaErroPlayer.stream.listen(_tentarDeNovo));
+  }
+
+  // videoaulas.online (13/12/2026): se o navegador recusar a aula (ex.: audio com pacote defeituoso no remux),
+  // abre de novo do mesmo ponto convertendo no servidor — 1a vez so o audio, 2a vez audio e video.
+  bool _refazendo = false;
+  Future<void> _tentarDeNovo(String erro) async {
+    if (!kIsWeb || _refazendo) return;
+    final atual = ref.read(playBackModel);
+    if (atual == null) return;
+    final id = atual.item.id;
+    final nivel = (vaTentativaErro[id] ?? 0) + 1;
+    if (nivel > 2) return;
+    vaTentativaErro[id] = nivel;
+    _refazendo = true;
+    try {
+      final pos = playbackState.position;
+      final novo = await ref.read(playbackModelHelper).createPlaybackModel(
+            null,
+            atual.item,
+            oldModel: atual,
+            forcedPlaybackType: PlaybackType.transcode,
+            startPosition: pos,
+          );
+      if (novo != null) await loadPlaybackItem(novo, pos);
+    } finally {
+      _refazendo = false;
+    }
   }
 
   Future<void> updateBuffering(bool event) async =>

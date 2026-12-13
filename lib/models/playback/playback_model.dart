@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
@@ -152,6 +153,11 @@ class PlaybackModel {
               initialItemId: item.id,
             );
 }
+
+// videoaulas.online (13/12/2026): erros do player (ex.: audio com pacote defeituoso no remux) e quantas vezes a
+// aula ja foi refeita: 1 = converte o audio no servidor, 2 = converte audio e video.
+final vaErroPlayer = StreamController<String>.broadcast();
+final Map<String, int> vaTentativaErro = {};
 
 final playbackModelHelper = Provider<PlaybackModelHelper>((ref) {
   return PlaybackModelHelper(ref: ref);
@@ -401,7 +407,8 @@ class PlaybackModelHelper {
       // videoaulas.online: MP4 com o indice (moov) no fim faz o navegador baixar quase a aula toda antes de
       // tocar. Nesse caso toca por remux (HLS, sem recodificar), que comeca logo; o servidor poe a aula na fila
       // da correcao (pedido do usuario em 09/12/2026).
-      final semDireto = type == PlaybackType.transcode || await _indiceNoFim(ref, item.id);
+      final nivelErro = vaTentativaErro[item.id] ?? 0;
+      final semDireto = type == PlaybackType.transcode || nivelErro > 0 || await _indiceNoFim(ref, item.id);
 
       final Response<PlaybackInfoResponse> response = await api.itemsItemIdPlaybackInfoPost(
         itemId: item.id,
@@ -505,7 +512,10 @@ class PlaybackModelHelper {
           chapters: chapters,
           trickPlay: trickPlay,
           playbackInfo: playbackInfo,
-          media: Media(url: buildServerUrl(ref, relativeUrl: mediaSource.transcodingUrl)),
+          media: Media(
+              url: buildServerUrl(ref, relativeUrl: mediaSource.transcodingUrl) +
+                  (nivelErro >= 1 ? '&AllowAudioStreamCopy=false' : '') +
+                  (nivelErro >= 2 ? '&AllowVideoStreamCopy=false' : '')),
           mediaStreams: mediaStreamsWithUrls,
           bitRateOptions: qualityOptions,
         );

@@ -185,6 +185,7 @@ class LibMPV extends BasePlayer {
       player.stream.buffer.listen((value) => setState(lastState.update(buffer: value))),
       player.stream.completed.listen((value) => setState(lastState.update(completed: value))),
       player.stream.playlist.listen((value) => _playlistIndexController.add(value.index)),
+      player.stream.error.listen(vaErroPlayer.add),
     ]);
   }
 
