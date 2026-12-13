@@ -660,7 +660,9 @@ class PlaybackModelHelper {
   }
 }
 
-// videoaulas.online: pergunta ao servidor se o MP4 tem o indice no fim (resposta rapida; em erro, segue normal).
+// videoaulas.online: pergunta ao servidor se o MP4 tem o indice no fim. Se a resposta demorar ou falhar, toca por
+// remux (funciona com qualquer aula): na troca automatica de aula a consulta passou de 4 s, o app tocou direto e a
+// aula seguinte travou (13/12/2026).
 Future<bool> _indiceNoFim(Ref ref, String itemId) async {
   if (!kIsWeb) return false;
   final token = ref.read(userProvider)?.credentials.token ?? '';
@@ -668,10 +670,10 @@ Future<bool> _indiceNoFim(Ref ref, String itemId) async {
   try {
     final r = await http
         .get(Uri.base.resolve('mat/api/moov/$itemId'), headers: {'Authorization': 'MediaBrowser Token="$token"'})
-        .timeout(const Duration(seconds: 4));
-    if (r.statusCode != 200) return false;
+        .timeout(const Duration(seconds: 8));
+    if (r.statusCode != 200) return true;
     return (jsonDecode(r.body) as Map)['fim'] == true;
   } catch (_) {
-    return false;
+    return true;
   }
 }
