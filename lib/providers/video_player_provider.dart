@@ -80,16 +80,25 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     final atual = ref.read(playBackModel);
     if (atual == null) return;
     final id = atual.item.id;
-    final nivel = (vaTentativaErro[id] ?? 0) + 1;
-    if (nivel > 2) return;
-    vaTentativaErro[id] = nivel;
+    if ((vaTentativaErro[id] ?? 0) >= 2) return;
     _refazendo = true;
     try {
+      // 15/12/2026: o hls.js avisa erro tambem em falhas passageiras (ex.: o 1o pedaco pedido antes de o servidor
+      // gerar - HTTP 500 - e em seguida tudo carrega). Refazer nesses casos reiniciava a conversao sem necessidade
+      // e o video parecia travado. So refaz se, 8 s depois do erro, o video continuar parado.
+      final pos0 = playbackState.position;
+      await Future.delayed(const Duration(seconds: 8));
+      final agora = ref.read(playBackModel);
+      if (agora == null || agora.item.id != id) return;
+      final andou = (playbackState.position - pos0).inMilliseconds.abs() > 1500;
+      if (andou || (playbackState.playing && !playbackState.buffering)) return;
+      final nivel = (vaTentativaErro[id] ?? 0) + 1;
+      vaTentativaErro[id] = nivel;
       final pos = playbackState.position;
       final novo = await ref.read(playbackModelHelper).createPlaybackModel(
             null,
-            atual.item,
-            oldModel: atual,
+            agora.item,
+            oldModel: agora,
             forcedPlaybackType: PlaybackType.transcode,
             startPosition: pos,
           );
