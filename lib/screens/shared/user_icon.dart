@@ -57,7 +57,10 @@ class UserIcon extends ConsumerWidget {
               alignment: Alignment.center,
               fit: StackFit.expand,
               children: [
-                CachedNetworkImage(
+                if (user?.avatar.isNotEmpty != true)
+                  placeHolder()
+                else
+                  CachedNetworkImage(
                   imageUrl: user?.avatar ?? "",
                   cacheManager: CustomCacheManager.instance,
                   progressIndicatorBuilder: (context, url, progress) => placeHolder(),

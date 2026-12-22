@@ -36,8 +36,26 @@
   <!-- videoaulas.online: o toque no video vai para o app (mostrar/esconder os controles); sem isso o
        elemento <video> do navegador ficava com o toque e no celular os controles nao apareciam -->
   <style>video { pointer-events: none; }</style>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <!-- tela de abertura enquanto o programa carrega (antes ficava em branco); fica atras do app e some no primeiro quadro -->
+  <style>
+    body { background: #1F2326; margin: 0; }
+    #va-abertura { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 22px; background: #1F2326; color: #E8E8E8; font: 600 22px "Open Sans", system-ui, sans-serif; pointer-events: none;
+      z-index: 0; }
+    #va-abertura i { width: 34px; height: 34px; border: 3px solid #3A4046; border-top-color: #E5A00D; border-radius: 50%;
+      animation: va-gira .9s linear infinite; }
+    @keyframes va-gira { to { transform: rotate(360deg); } }
+  </style>
 </head>
 <body>
+  <div id="va-abertura" role="status" aria-label="Carregando"><span>videoaulas</span><i></i></div>
+  <script>
+    addEventListener('flutter-first-frame', function () {
+      var a = document.getElementById('va-abertura');
+      if (a) a.remove();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
   <script src="versao.js?v=1" defer></script>
   <script src="cast.js?v=2"></script>

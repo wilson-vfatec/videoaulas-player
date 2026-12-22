@@ -970,7 +970,8 @@ class JellyService {
     return response.copyWith(
       body: response.body?.map(
         (e) {
-          var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(e.id ?? "");
+          var imageUrl =
+              e.primaryImageTag == null ? "" : ref.read(imageUtilityProvider).getUserImageUrl(e.id ?? "");
           return AccountModel(
             name: e.name ?? "",
             credentials: credentials,
@@ -988,7 +989,8 @@ class JellyService {
           (response) => response.copyWith(
             body: response.body?.map(
               (e) {
-                var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(e.id ?? "");
+                var imageUrl =
+              e.primaryImageTag == null ? "" : ref.read(imageUtilityProvider).getUserImageUrl(e.id ?? "");
                 return AccountModel(
                   name: e.name ?? "",
                   credentials: CredentialsModel.createNewCredentials(),

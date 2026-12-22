@@ -148,7 +148,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         serverId: response.body?.serverId ?? "",
         serverName: serverResponse.body?.serverName ?? "",
       );
-      var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(response.body?.user?.id ?? "");
+      var imageUrl = response.body?.user?.primaryImageTag == null
+          ? ""
+          : ref.read(imageUtilityProvider).getUserImageUrl(response.body?.user?.id ?? "");
       final loggedIn = AccountModel(
         name: response.body?.user?.name ?? "",
         id: response.body?.user?.id ?? "",

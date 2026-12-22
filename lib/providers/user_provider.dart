@@ -55,7 +55,10 @@ class User extends _$User {
 
       final customConfig = await api.getCustomConfig();
 
-      var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(response.body?.id ?? "");
+      // sem foto cadastrada: nao pede a imagem (era um erro 404 a cada tela)
+      var imageUrl = response.body?.primaryImageTag == null
+          ? ""
+          : ref.read(imageUtilityProvider).getUserImageUrl(response.body?.id ?? "");
 
       final user = response.body;
       if (user == null) return null;

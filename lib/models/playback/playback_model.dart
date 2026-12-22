@@ -408,7 +408,9 @@ class PlaybackModelHelper {
       // tocar. Nesse caso toca por remux (HLS, sem recodificar), que comeca logo; o servidor poe a aula na fila
       // da correcao (pedido do usuario em 09/12/2026).
       final nivelErro = vaTentativaErro[item.id] ?? 0;
-      final semDireto = type == PlaybackType.transcode || nivelErro > 0 || await _indiceNoFim(ref, item.id);
+      final refazendo = type == PlaybackType.transcode || nivelErro > 0;
+      final arquivo = refazendo ? (indiceNoFim: true, naVps: false) : await _situacaoArquivo(ref, item.id);
+      final semDireto = arquivo.indiceNoFim;
 
       final Response<PlaybackInfoResponse> response = await api.itemsItemIdPlaybackInfoPost(
         itemId: item.id,
@@ -445,9 +447,11 @@ class PlaybackModelHelper {
         defaultSubStreamIndex: subStreamIndex,
       );
 
-      final mediaSegments = await api.mediaSegmentsGet(id: item.id);
-
-      final trickPlayResp = await api.getTrickPlay(item: item, ref: ref);
+      // os dois ao mesmo tempo (nenhum lanca erro): a aula comeca uma ida ao servidor antes
+      final (mediaSegments, trickPlayResp) = await (
+        api.mediaSegmentsGet(id: item.id),
+        api.getTrickPlay(item: item, ref: ref),
+      ).wait;
 
       final trickPlay = trickPlayResp?.body;
       final chapters = item.overview.chapters ?? [];
@@ -468,7 +472,10 @@ class PlaybackModelHelper {
         return tvModel;
       }
 
-      if ((mediaSource.supportsDirectStream ?? false) || (mediaSource.supportsDirectPlay ?? false)) {
+      // aula .ts guardada na VPS: a copia ja e .mp4, o navegador toca direto (sem conversao no servidor)
+      final tsNaVps = arquivo.naVps && (mediaSource.path ?? '').toLowerCase().endsWith('.ts');
+
+      if (tsNaVps || (mediaSource.supportsDirectStream ?? false) || (mediaSource.supportsDirectPlay ?? false)) {
         final Map<String, String?> directOptions = {
           'Static': 'true',
           'mediaSourceId': mediaSource.id,
@@ -673,17 +680,21 @@ class PlaybackModelHelper {
 // videoaulas.online: pergunta ao servidor se o MP4 tem o indice no fim. Se a resposta demorar ou falhar, toca por
 // remux (funciona com qualquer aula): na troca automatica de aula a consulta passou de 4 s, o app tocou direto e a
 // aula seguinte travou (13/12/2026).
-Future<bool> _indiceNoFim(Ref ref, String itemId) async {
-  if (!kIsWeb) return false;
+// 22/12/2026: naVps = a aula tem copia no disco da VPS (videoaulas-cache.py), com o indice no comeco.
+Future<({bool indiceNoFim, bool naVps})> _situacaoArquivo(Ref ref, String itemId) async {
+  const direto = (indiceNoFim: false, naVps: false);
+  const remux = (indiceNoFim: true, naVps: false);
+  if (!kIsWeb) return direto;
   final token = ref.read(userProvider)?.credentials.token ?? '';
-  if (token.isEmpty) return false;
+  if (token.isEmpty) return direto;
   try {
     final r = await http
         .get(Uri.base.resolve('mat/api/moov/$itemId'), headers: {'Authorization': 'MediaBrowser Token="$token"'})
         .timeout(const Duration(seconds: 8));
-    if (r.statusCode != 200) return true;
-    return (jsonDecode(r.body) as Map)['fim'] == true;
+    if (r.statusCode != 200) return remux;
+    final d = jsonDecode(r.body) as Map;
+    return (indiceNoFim: d['fim'] == true, naVps: d['cache'] == true);
   } catch (_) {
-    return true;
+    return remux;
   }
 }
