@@ -119,10 +119,10 @@
     "markAsWatched": "Marcar como assistido",
     "mediaTypeBase": "Tipo de base",
     "mediaTypeBook": "{count, plural, one{Livro} other{Livros}}",
-    "mediaTypeEpisode": "{count, plural, one{Episódio} other{Episódios}}",
+    "mediaTypeEpisode": "{count, plural, one{Aula} other{Aulas}}",
     "mediaTypePerson": "{count, plural, one{Pessoa} other{Pessoas}}",
     "mediaTypePhoto": "{count, plural, one{Foto} other{Fotos}}",
-    "mediaTypeSeries": "{count, plural, one{Série} other{Séries}}",
+    "mediaTypeSeries": "{count, plural, one{Curso} other{Cursos}}",
     "metadataRefreshFull": "Substituir todos os metadados",
     "metadataRefreshValidation": "Pesquisar por metadados ausentes",
     "mode": "Modo",
@@ -147,7 +147,7 @@
     },
     "parentalRating": "Classificação parental",
     "pathEditTitle": "Alterar localização",
-    "play": "Reproduzir {item}",
+    "play": "Assistir {item}",
     "@play": {
         "description": "Play with",
         "placeholders": {
@@ -215,7 +215,7 @@
             }
         }
     },
-    "mediaTypeMovie": "{count, plural, one{Filme} other{Filmes}}",
+    "mediaTypeMovie": "{count, plural, one{Aula} other{Aulas}}",
     "mediaTypePlaylist": "{count, plural, one{Lista de Reprodução} other{Listas de Reprodução}}",
     "mediaTypeSeason": "{count, plural, one{Temporada} other{Temporadas}}",
     "mediaTypePhotoAlbum": "{count, plural, one{Álbum de Foto} other{Álbuns de Fotos}}",
@@ -230,7 +230,7 @@
             }
         }
     },
-    "navigationDashboard": "Dashboard",
+    "navigationDashboard": "Início",
     "moreOptions": "Mais opções",
     "mouseDragSupport": "Arraste usando o mouse",
     "moreFrom": "Mais de {info}",
@@ -405,7 +405,7 @@
     "downloadsClearTitle": "Limpar dados sincronizados",
     "downloadsPath": "Caminho",
     "downloadsSyncedData": "Dados sincronizados",
-    "endsAt": "termina em {date}",
+    "endsAt": "termina às {date}",
     "@endsAt": {
         "description": "endsAt",
         "placeholders": {

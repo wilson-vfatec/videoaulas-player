@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/util/nome_aula.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/item_base_model.dart';
@@ -93,10 +94,14 @@ class MovieModel extends ItemStreamModel with MovieModelMappable {
   @override
   bool get syncAble => true;
 
+  // videoaulas.online: o nome da aula ja esta no titulo da pagina
+  @override
+  String playButtonLabel(AppLocalizations l10n) => progress != 0 ? 'Continuar aula' : 'Assistir aula';
+
   factory MovieModel.fromBaseDto(dto.BaseItemDto item, Ref? ref) {
     if (ref == null) {
       return MovieModel(
-        name: item.name ?? "",
+        name: nomeAula(item.name ?? ""),
         id: item.id ?? "",
         childCount: item.childCount,
         overview: OverviewModel(
@@ -127,7 +132,7 @@ class MovieModel extends ItemStreamModel with MovieModelMappable {
     }
 
     return MovieModel(
-      name: item.name ?? "",
+      name: nomeAula(item.name ?? ""),
       id: item.id ?? "",
       childCount: item.childCount,
       overview: OverviewModel.fromBaseItemDto(item, ref),

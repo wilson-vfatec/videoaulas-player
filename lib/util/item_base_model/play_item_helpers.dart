@@ -934,7 +934,8 @@ class _LoadIndicatorCancelable extends StatelessWidget {
                       children: [
                         Text(
                           context.localized.loading,
-                          style: Theme.of(context).textTheme.titleLarge,
+                          style: Theme.of(context).textTheme.titleMedium,
+                          maxLines: 1, // videoaulas.online: no celular quebrava em "Carregand-o"
                         ),
                         if (item != null) ...[
                           Text(

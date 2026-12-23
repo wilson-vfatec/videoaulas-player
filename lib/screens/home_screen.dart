@@ -5,6 +5,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/screens/materiais/materiais.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
@@ -142,7 +143,7 @@ class HomeScreen extends ConsumerWidget {
                   context: context,
                   title: context.localized.search,
                   key: Key(e.name.capitalize()),
-                  onPressed: () => context.router.navigate(LibrarySearchRoute()),
+                  onPressed: () => abrirBuscaGeral(context),
                   child: const Icon(IconsaxPlusLinear.search_normal_1),
                 ),
               );
@@ -215,7 +216,7 @@ class HomeScreen extends ConsumerWidget {
                     context: context,
                     title: context.localized.search,
                     key: Key(e.name.capitalize()),
-                    onPressed: () => context.router.navigate(LibrarySearchRoute()),
+                    onPressed: () => abrirBuscaGeral(context),
                     child: const Icon(IconsaxPlusLinear.search_status),
                   ),
                 );

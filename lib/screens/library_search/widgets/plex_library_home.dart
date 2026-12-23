@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:collection/collection.dart';
+import 'package:fladder/models/view_model.dart';
+import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:auto_route/auto_route.dart';
 // videoaulas.online: aba "Recomendado" da biblioteca, no estilo do Plex.
@@ -819,4 +822,55 @@ class _BuscaNoCursoState extends ConsumerState<BuscaNoCurso> {
 
   // devolve a aula para a tela do curso tocar (o contexto desta janela some ao fechar)
   void _abrir(ItemBaseModel e) => Navigator.pop(context, e);
+}
+
+class CursoDaAula {
+  final ViewModel? view;
+  final String nome, pasta;
+  final List<ItemBaseModel> aulas;
+  const CursoDaAula(this.view, this.nome, this.pasta, this.aulas);
+}
+
+/// videoaulas.online: curso (colecao) e aulas da mesma pasta, para a pagina das aulas avulsas ("filmes").
+final cursoDaAulaProvider = FutureProvider.autoDispose.family<CursoDaAula?, String>((ref, id) async {
+  try {
+    final api = ref.read(jellyApiProvider);
+    final acima = (await api.api.itemsItemIdAncestorsGet(itemId: id, userId: api.account?.id)).body ?? [];
+    if (acima.isEmpty) return null;
+    final views = ref.read(viewsProvider).views;
+    final curso = views.firstWhereOrNull((v) => acima.any((a) => a.id == v.id));
+    final pasta = acima.first;
+    final aulas = await ref.watch(aulasColecaoProvider(pasta.id ?? '').future);
+    // nome completo da colecao ("Processo do Trabalho · Marcelo Sobral"); no menu ele pode estar encurtado
+    return CursoDaAula(curso, acima.firstWhereOrNull((a) => a.id == curso?.id)?.name ?? pasta.name ?? '',
+        pasta.id == curso?.id ? '' : pasta.name ?? '', aulas.any((e) => e.id == id) ? aulas : const []);
+  } catch (_) {
+    return null;
+  }
+});
+
+/// Fileira "Aulas do curso" na pagina da aula: abre ja na aula atual, que fica apagada.
+class AulasDoCursoRow extends ConsumerWidget {
+  final String itemId;
+  final EdgeInsets padding;
+  const AulasDoCursoRow({required this.itemId, required this.padding, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final curso = ref.watch(cursoDaAulaProvider(itemId)).value;
+    if (curso == null || curso.aulas.length < 2) return const SizedBox.shrink();
+    final atual = curso.aulas.indexWhere((e) => e.id == itemId);
+    const w = 230.0;
+    return HorizontalList<ItemBaseModel>(
+      label: 'Aulas do curso (${atual + 1} de ${curso.aulas.length})',
+      items: curso.aulas,
+      startIndex: atual,
+      height: w * 9 / 16 + 60,
+      contentPadding: padding,
+      itemBuilder: (context, i) => Opacity(
+        opacity: i == atual ? 0.55 : 1, // a aula aberta fica apagada
+        child: _PlexCard(item: curso.aulas[i], width: w),
+      ),
+    );
+  }
 }

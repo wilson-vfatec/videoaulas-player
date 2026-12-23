@@ -31,7 +31,7 @@ class MediaHeader extends ConsumerWidget {
         textAlign: textAlign,
         // videoaulas.online: no celular o titulo em 55 quebrava no meio das palavras e saia da tela
         style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-              fontSize: MediaQuery.sizeOf(context).width < 600 ? 28 : 55,
+              fontSize: MediaQuery.sizeOf(context).width < 600 ? 24 : 38,
             ),
       ),
     );

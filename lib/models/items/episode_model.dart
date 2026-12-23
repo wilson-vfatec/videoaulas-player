@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/util/nome_aula.dart';
 import 'package:fladder/jellyfin/enum_models.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/l10n/generated/app_localizations.dart';
@@ -192,7 +193,7 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
         chapters: const [],
         location: ItemLocation.fromDto(item.locationType),
         dateAired: item.premiereDate,
-        name: item.name ?? "",
+        name: nomeAula(item.name ?? ""),
         id: item.id ?? "",
         overview: OverviewModel(
           summary: item.overview ?? "",
@@ -217,7 +218,7 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
 
     return EpisodeModel(
       seriesName: item.seriesName,
-      name: item.name ?? "",
+      name: nomeAula(item.name ?? ""),
       id: item.id ?? "",
       childCount: item.childCount,
       overview: OverviewModel.fromBaseItemDto(item, ref),

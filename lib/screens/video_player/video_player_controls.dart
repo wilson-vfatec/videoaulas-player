@@ -404,12 +404,16 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                   children: [
                                     Text(
                                       currentItem.parentBaseModel.name,
-                                      maxLines: 1,
+                                      maxLines: currentItem.parentBaseModel.id == currentItem.id ? 2 : 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleLarge
-                                          ?.copyWith(fontWeight: FontWeight.w700, color: Colors.white),
+                                          ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                              // no celular o nome da aula nao cabia ("aula 72 - Tít…")
+                                              fontSize: MediaQuery.sizeOf(context).width < 600 ? 15 : null),
                                     ),
                                     if (currentItem.parentBaseModel.id != currentItem.id)
                                       Text(
@@ -638,8 +642,10 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     return Consumer(builder: (context, ref, child) {
       final playing = ref.watch(mediaPlaybackProvider.select((v) => v.playing));
       final buffering = ref.watch(mediaPlaybackProvider.select((v) => v.buffering));
+      // celular em pe: os botoes encostavam na aba da lista de aulas, na lateral direita
+      final estreito = MediaQuery.sizeOf(context).width < 600;
       Widget pular(IconData icone, int seg) => IconButton(
-            iconSize: 44,
+            iconSize: estreito ? 36 : 44,
             color: Colors.white,
             style: IconButton.styleFrom(backgroundColor: Colors.black.withValues(alpha: 0.35)),
             onPressed: () {
@@ -666,9 +672,9 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                 icon: const Icon(Icons.skip_previous_rounded),
               ),
             ),
-            const SizedBox(width: 18),
+            SizedBox(width: estreito ? 6 : 18),
             pular(Icons.replay_10_rounded, -10),
-            const SizedBox(width: 28),
+            SizedBox(width: estreito ? 12 : 28),
             SizedBox(
               width: 84,
               height: 84,
@@ -687,7 +693,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                       icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
                     ),
             ),
-            const SizedBox(width: 28),
+            SizedBox(width: estreito ? 12 : 28),
             pular(Icons.forward_10_rounded, 10),
           ],
         ),
@@ -725,7 +731,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                         color: concluida ? cor : Colors.white70, size: 24),
                     const SizedBox(width: 8),
                     Flexible(
-                      child: Text(concluida ? 'Concluída' : 'Marcar como concluída',
+                      child: Text(concluida ? 'Concluída' : (isPhone ? 'Concluir' : 'Marcar como concluída'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Colors.white, fontSize: 15)),

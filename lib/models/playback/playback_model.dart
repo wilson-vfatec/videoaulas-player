@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
+import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/audio_model.dart';
@@ -547,8 +548,32 @@ class PlaybackModelHelper {
         List<EpisodeModel> episodeList = ((await fetchEpisodesFromSeries(model.streamId)).body ?? [])
           ..removeWhere((element) => element.status != EpisodeStatus.available);
         return episodeList;
+      case MovieModel _:
+        return aulasDaPasta(model);
       default:
         return [];
+    }
+  }
+
+  /// videoaulas.online: metade dos cursos esta cadastrada como "filmes"; a sequencia (Anterior/Proxima)
+  /// sao as aulas da mesma pasta, na ordem do curso.
+  Future<List<ItemBaseModel>> aulasDaPasta(ItemBaseModel aula) async {
+    try {
+      final pasta = aula.parentId ?? (await api.usersUserIdItemsItemIdGet(itemId: aula.id)).body?.parentId;
+      if (pasta == null) return [];
+      final r = await api.itemsGet(
+        parentId: pasta,
+        includeItemTypes: [BaseItemKind.movie],
+        sortBy: [ItemSortBy.sortname],
+        enableUserData: true,
+        fields: [ItemFields.parentid],
+        enableImageTypes: [ImageType.primary, ImageType.thumb],
+        imageTypeLimit: 1,
+      );
+      final lista = r.body?.items ?? const <ItemBaseModel>[];
+      return lista.any((e) => e.id == aula.id) ? lista : [];
+    } catch (_) {
+      return []; // sem a lista a aula abre do mesmo jeito
     }
   }
 

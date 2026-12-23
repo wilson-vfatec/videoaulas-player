@@ -15,6 +15,9 @@ import 'package:url_launcher/url_launcher.dart' as ul;
 import 'package:web/web.dart' as web;
 import 'dart:ui_web' as ui_web;
 
+import 'package:auto_route/auto_route.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/util/nome_aula.dart';
 import 'package:fladder/screens/dashboard/top10_row.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 
@@ -1770,7 +1773,7 @@ class VideoAchado {
   VideoAchado.fromJson(Map<String, dynamic> j)
       : id = j['id'].toString(),
         tipo = (j['tipo'] ?? '').toString(),
-        nome = (j['nome'] ?? '').toString(),
+        nome = nomeAula((j['nome'] ?? '').toString()),
         biblioteca = (j['biblioteca'] ?? '').toString(),
         curso = (j['curso'] ?? '').toString(),
         aula = (j['aula'] ?? '').toString(),
@@ -1796,8 +1799,18 @@ String _duracaoTxt(int s) {
 
 /// Abre a tela de resultados da pesquisa nas videoaulas.
 /// [abrirItem] recebe o id da aula escolhida (o menu lateral usa o roteador do app para abrir os detalhes).
+String _ultimaBuscaVideos = '';
+
+/// Busca do topo, do celular e do teclado: videoaulas e PDFs numa tela so.
+void abrirBuscaGeral(BuildContext context) {
+  final router = context.router;
+  abrirBuscaVideos(context, '', (id) => router.push(DetailsRoute(id: id)));
+}
+
 void abrirBuscaVideos(BuildContext context, String q, void Function(String id) abrirItem) {
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => BuscaVideosScreen(inicial: q, abrirItem: abrirItem)));
+  // voltando da aula, a busca (sem texto novo) reabre com a ultima pesquisa e os resultados
+  final texto = q.isEmpty ? _ultimaBuscaVideos : q;
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => BuscaVideosScreen(inicial: texto, abrirItem: abrirItem)));
 }
 
 class BuscaVideosScreen extends ConsumerStatefulWidget {
@@ -1809,7 +1822,8 @@ class BuscaVideosScreen extends ConsumerStatefulWidget {
 }
 
 class _BuscaVideosScreenState extends ConsumerState<BuscaVideosScreen> {
-  late final TextEditingController c = TextEditingController(text: widget.inicial);
+  late final TextEditingController c = TextEditingController(text: widget.inicial)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.inicial.length); // digitar troca a pesquisa anterior
   late String q = widget.inicial.trim();
   Timer? _espera;
 
@@ -1829,6 +1843,7 @@ class _BuscaVideosScreenState extends ConsumerState<BuscaVideosScreen> {
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: () {
+          _ultimaBuscaVideos = q;
           Navigator.of(context).pop();
           widget.abrirItem(v.id);
         },
@@ -1881,7 +1896,7 @@ class _BuscaVideosScreenState extends ConsumerState<BuscaVideosScreen> {
           height: 40,
           child: TextField(
             controller: c,
-            autofocus: widget.inicial.isEmpty,
+            autofocus: true,
             style: const TextStyle(fontSize: 15),
             decoration: InputDecoration(
               hintText: 'Pesquisar nas videoaulas e nos PDFs…',
@@ -1890,6 +1905,15 @@ class _BuscaVideosScreenState extends ConsumerState<BuscaVideosScreen> {
               filled: true,
               fillColor: cs.surfaceContainerHigh,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+              suffixIcon: IconButton(
+                tooltip: 'Limpar',
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: () {
+                  c.clear();
+                  _ultimaBuscaVideos = '';
+                  setState(() => q = '');
+                },
+              ),
             ),
             onChanged: (v) {
               _espera?.cancel();

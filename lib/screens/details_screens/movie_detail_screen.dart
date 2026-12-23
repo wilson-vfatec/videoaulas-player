@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fladder/screens/library_search/widgets/plex_library_home.dart';
 import 'package:fladder/screens/materiais/materiais.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -45,6 +46,8 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(providerInstance);
+    // videoaulas.online: curso da aula acima dos botoes (clicar abre o curso)
+    final curso = ref.watch(cursoDaAulaProvider(widget.item.id)).value;
     final wrapAlignment =
         AdaptiveLayout.viewSizeOf(context) != ViewSize.phone ? WrapAlignment.start : WrapAlignment.center;
 
@@ -70,6 +73,8 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
       content: (detailsContext, padding) => details != null
           ? [
               OverviewHeader(
+                // videoaulas.online: mais baixo, para a fileira "Aulas do curso" aparecer sem rolar
+                minHeight: MediaQuery.sizeOf(detailsContext).height * 0.52,
                 name: details.name,
                 image: details.images,
                 padding: padding,
@@ -134,7 +139,16 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                   ],
                 ),
                 originalTitle: details.originalTitle,
-                productionYear: details.premiereDate.year.toString(),
+                // videoaulas.online: sem o ano (era so a data do arquivo); no lugar, o curso
+                additionalLabels: [
+                  if (curso?.view != null)
+                    ActionChip(
+                      avatar: const Icon(Icons.video_library_outlined, size: 18),
+                      label: Text([curso!.nome, curso.pasta].where((e) => e.isNotEmpty).join('  ›  ')),
+                      tooltip: 'Abrir o curso',
+                      onPressed: () => curso.view!.navigateToView(context, ref: ref),
+                    ),
+                ],
                 runTime: details.overview.runTime,
                 genres: details.overview.genreItems,
                 onGenreClicked: (genre) {
@@ -186,6 +200,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 padding: padding,
                 child: Align(alignment: Alignment.centerLeft, child: BotaoMateriais(itemId: details.id)),
               ),
+              AulasDoCursoRow(itemId: details.id, padding: padding),
               if (false && details.related.isNotEmpty) // videoaulas.online: sem "Relacionados"
                 PosterRow(
                   posters: details.related,

@@ -475,9 +475,11 @@ class _ScrollableNavItems extends StatefulWidget {
 class _ScrollableNavItemsState extends State<_ScrollableNavItems> {
   final controller = ScrollController();
   String busca = '';
+  final campo = TextEditingController();
 
   @override
   void dispose() {
+    campo.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -491,6 +493,7 @@ class _ScrollableNavItemsState extends State<_ScrollableNavItems> {
     final campoBusca = Padding(
       padding: const EdgeInsets.fromLTRB(8, 2, 4, 8),
       child: TextField(
+        controller: campo,
         style: const TextStyle(fontSize: 13),
         decoration: InputDecoration(
           hintText: 'Pesquisar nas videoaulas…',
@@ -507,6 +510,8 @@ class _ScrollableNavItemsState extends State<_ScrollableNavItems> {
         onSubmitted: (v) {
           if (v.trim().isEmpty) return;
           final router = context.router;
+          campo.clear(); // o menu volta inteiro (antes ficava filtrado, quase vazio)
+          setState(() => busca = '');
           abrirBuscaVideos(context, v.trim(), (id) => router.push(DetailsRoute(id: id)));
         },
       ),

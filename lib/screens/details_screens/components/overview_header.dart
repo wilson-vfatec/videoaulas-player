@@ -36,7 +36,7 @@ class OverviewHeader extends ConsumerWidget {
   final String? originalTitle;
   final Alignment logoAlignment;
   final Function()? onTitleClicked;
-  final List<SimpleLabel> additionalLabels;
+  final List<Widget> additionalLabels;
   final String? productionYear;
   final Widget? summary;
   final Duration? runTime;

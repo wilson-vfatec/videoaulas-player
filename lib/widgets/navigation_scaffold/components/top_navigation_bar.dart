@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/screens/materiais/materiais.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
@@ -252,7 +253,7 @@ class TopNavigationBar extends ConsumerWidget {
           context: context,
           title: context.localized.search,
           key: const Key("Search"),
-          onPressed: () => context.router.navigate(LibrarySearchRoute()),
+          onPressed: () => abrirBuscaGeral(context),
           child: const Icon(IconsaxPlusLinear.search_normal_1),
         );
   }
