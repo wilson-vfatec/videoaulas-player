@@ -32,6 +32,13 @@ class MediaHeader extends ConsumerWidget {
         // videoaulas.online: no celular o titulo em 55 quebrava no meio das palavras e saia da tela
         style: Theme.of(context).textTheme.headlineLarge?.copyWith(
               fontSize: MediaQuery.sizeOf(context).width < 600 ? 24 : 38,
+              // o quadro branco da aula fica atras do titulo: sem a sombra nao dava para ler
+              color: Colors.white,
+              shadows: const [
+                Shadow(color: Colors.black, blurRadius: 4),
+                Shadow(color: Colors.black, blurRadius: 14),
+                Shadow(color: Colors.black87, blurRadius: 30),
+              ],
             ),
       ),
     );
