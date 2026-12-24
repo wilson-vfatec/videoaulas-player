@@ -2136,7 +2136,21 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
           crossAxisAlignment: estreita ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
           spacing: estreita ? 10 : 0,
           children: [
-            Text('Biblioteca de PDFs', style: Theme.of(context).textTheme.headlineSmall),
+            // no celular esta tela nao tinha o botao do menu, como as outras
+            if (estreita && (Scaffold.maybeOf(context)?.hasDrawer ?? false))
+              Row(
+                spacing: 12,
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: 'Menu',
+                    onPressed: () => Scaffold.of(context).openDrawer(),
+                    icon: const Icon(Icons.menu_rounded),
+                  ),
+                  Expanded(child: Text('Biblioteca de PDFs', style: Theme.of(context).textTheme.headlineSmall)),
+                ],
+              )
+            else
+              Text('Biblioteca de PDFs', style: Theme.of(context).textTheme.headlineSmall),
             if (!estreita) const Spacer(),
             SizedBox(
               width: estreita ? double.infinity : 300,

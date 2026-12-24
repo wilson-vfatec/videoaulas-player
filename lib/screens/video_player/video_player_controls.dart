@@ -358,13 +358,15 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
           gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
+        // videoaulas.online: faixa mais escura, senao os botoes somem sobre o quadro branco
         colors: [
-          Colors.black.withValues(alpha: 0.8),
+          Colors.black.withValues(alpha: 0.85),
+          Colors.black.withValues(alpha: 0.6),
           Colors.black.withValues(alpha: 0),
         ],
       )),
       child: Padding(
-        padding: MediaQuery.paddingOf(context).copyWith(bottom: 0, top: 0),
+        padding: MediaQuery.paddingOf(context).copyWith(bottom: 24, top: 0),
         child: Container(
           alignment: Alignment.topCenter,
           child: Column(
@@ -404,7 +406,11 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                   children: [
                                     Text(
                                       currentItem.parentBaseModel.name,
-                                      maxLines: currentItem.parentBaseModel.id == currentItem.id ? 2 : 1,
+                                      // celular deitado: uma linha so, para nao cobrir o quadro
+                                      maxLines: currentItem.parentBaseModel.id == currentItem.id &&
+                                              MediaQuery.sizeOf(context).height >= 500
+                                          ? 2
+                                          : 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: Theme.of(context)
                                           .textTheme
@@ -413,7 +419,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                               fontWeight: FontWeight.w700,
                                               color: Colors.white,
                                               // no celular o nome da aula nao cabia ("aula 72 - Tít…")
-                                              fontSize: MediaQuery.sizeOf(context).width < 600 ? 15 : null),
+                                              fontSize: MediaQuery.sizeOf(context).shortestSide < 600 ? 15 : null),
                                     ),
                                     if (currentItem.parentBaseModel.id != currentItem.id)
                                       Text(
@@ -476,13 +482,14 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
           colors: [
-            Colors.black.withValues(alpha: 0.8),
+            Colors.black.withValues(alpha: 0.9),
+            Colors.black.withValues(alpha: 0.7),
             Colors.black.withValues(alpha: 0),
           ],
         )),
         child: Padding(
           padding: MediaQuery.paddingOf(context).add(
-            EdgeInsets.symmetric(horizontal: isPhone ? 8 : 16).copyWith(bottom: 12),
+            EdgeInsets.symmetric(horizontal: isPhone ? 8 : 16).copyWith(bottom: 12, top: 24),
           ),
           child: Column(
             children: [

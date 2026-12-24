@@ -862,7 +862,10 @@ class AulasDoCursoRow extends ConsumerWidget {
     final atual = curso.aulas.indexWhere((e) => e.id == itemId);
     const w = 230.0;
     return HorizontalList<ItemBaseModel>(
-      label: 'Aulas do curso (${atual + 1} de ${curso.aulas.length})',
+      // no celular o texto longo era cortado pelas setas
+      label: MediaQuery.sizeOf(context).width < 600
+          ? 'Aula ${atual + 1} de ${curso.aulas.length}'
+          : 'Aulas do curso (${atual + 1} de ${curso.aulas.length})',
       items: curso.aulas,
       startIndex: atual,
       height: w * 9 / 16 + 60,
