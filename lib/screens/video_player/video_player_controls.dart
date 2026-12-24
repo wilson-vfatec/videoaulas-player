@@ -475,6 +475,11 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       final playing = ref.watch(mediaPlaybackProvider.select((state) => state.playing));
       final bitRateOptions = ref.watch(playBackModel.select((value) => value?.bitRateOptions));
       final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
+      // videoaulas.online: legenda e audio so aparecem quando a aula tem opcao para escolher
+      final temLegenda =
+          ref.watch(playBackModel.select((value) => value?.mediaStreams?.subStreams.isNotEmpty ?? false));
+      final temAudios =
+          ref.watch(playBackModel.select((value) => (value?.mediaStreams?.audioStreams.length ?? 0) > 1));
       return Container(
         key: _bottomControlsKey,
         decoration: BoxDecoration(
@@ -527,17 +532,20 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                             icon: const Icon(IconsaxPlusLinear.screenmirroring),
                           ),
                         if (AdaptiveLayout.layoutOf(context) == ViewSize.tablet) ...[
-                          IconButton(
+                          if (temLegenda)
+                            IconButton(
                             onPressed: () => showSubSelection(context),
                             icon: const Icon(IconsaxPlusLinear.subtitle),
                           ),
-                          IconButton(
+                          if (temAudios)
+                            IconButton(
                             onPressed: () => showAudioSelection(context),
                             icon: const Icon(IconsaxPlusLinear.audio_square),
                           ),
                         ],
                         if (AdaptiveLayout.layoutOf(context) >= ViewSize.desktop) ...[
-                          Flexible(
+                          if (temLegenda)
+                            Flexible(
                             child: ElevatedButton.icon(
                               onPressed: () => showSubSelection(context),
                               icon: const Icon(IconsaxPlusLinear.subtitle),
@@ -551,7 +559,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                               ),
                             ),
                           ),
-                          Flexible(
+                          if (temAudios)
+                            Flexible(
                             child: ElevatedButton.icon(
                               onPressed: () => showAudioSelection(context),
                               icon: const Icon(IconsaxPlusLinear.audio_square),

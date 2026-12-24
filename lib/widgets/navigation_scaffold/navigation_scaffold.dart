@@ -10,6 +10,8 @@ import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/materiais/videoaulas_celular.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/screens/shared/nested_bottom_appbar.dart';
@@ -21,6 +23,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/drawer_peek.dart'
 import 'package:fladder/widgets/navigation_scaffold/components/fladder_app_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/floating_player_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_drawer.dart';
 import 'package:fladder/widgets/shared/animated_visibility.dart';
 import 'package:fladder/widgets/shared/hide_on_scroll.dart';
@@ -151,15 +154,30 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: widget.destinations
-                            .map(
-                              (destination) => destination.toNavigationButton(
+                        children: [
+                          for (final (i, destination) in widget.destinations.indexed) ...[
+                            Expanded(
+                              child: destination.toNavigationButton(
                                 widget.currentRouteName == destination.route?.routeName,
                                 false,
                                 false,
+                                rotuloEmbaixo: true,
+                                rotulo: destination.route?.routeName == LibraryRoute.name ? 'PDFs' : null,
                               ),
-                            )
-                            .toList(),
+                            ),
+                            // videoaulas.online: atalho para os cursos em video (so havia pelo menu lateral)
+                            if (i == 0)
+                              Expanded(
+                                child: NavigationButton(
+                                  label: 'Videoaulas',
+                                  rotuloEmbaixo: true,
+                                  icon: const Icon(Icons.video_library_outlined),
+                                  selectedIcon: const Icon(Icons.video_library),
+                                  onPressed: () => abrirVideoaulas(context, ref),
+                                ),
+                              ),
+                          ],
+                        ],
                       ),
                     ),
                   ),

@@ -116,6 +116,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                       selected: episodeDetails.userData.isFavourite,
                       selectedIcon: IconsaxPlusBold.star,
                       icon: IconsaxPlusLinear.star,
+                      rotuloEmbaixo: episodeDetails.userData.isFavourite ? 'Favorita' : 'Favoritar',
                     ),
                     SelectableIconButton(
                       onPressed: () async {
@@ -126,6 +127,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                       selected: episodeDetails.userData.played,
                       selectedIcon: IconsaxPlusBold.tick_circle,
                       icon: IconsaxPlusLinear.tick_circle,
+                      rotuloEmbaixo: episodeDetails.userData.played ? 'Concluída' : 'Concluir',
                     ),
                     SelectableIconButton(
                       refreshOnEnd: false,
@@ -143,6 +145,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                       },
                       selected: false,
                       icon: IconsaxPlusLinear.more,
+                      rotuloEmbaixo: 'Mais',
                     ),
                   ].nonNulls.toList(),
                 ),

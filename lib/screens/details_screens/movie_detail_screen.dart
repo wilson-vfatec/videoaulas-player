@@ -111,6 +111,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                       selected: details.userData.isFavourite,
                       selectedIcon: IconsaxPlusBold.star,
                       icon: IconsaxPlusLinear.star,
+                      rotuloEmbaixo: details.userData.isFavourite ? 'Favorita' : 'Favoritar',
                     ),
                     SelectableIconButton(
                       onPressed: () async {
@@ -119,6 +120,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                       selected: details.userData.played,
                       selectedIcon: IconsaxPlusBold.tick_circle,
                       icon: IconsaxPlusLinear.tick_circle,
+                      rotuloEmbaixo: details.userData.played ? 'Concluída' : 'Concluir',
                     ),
                     SelectableIconButton(
                       refreshOnEnd: false,
@@ -135,6 +137,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                       },
                       selected: false,
                       icon: IconsaxPlusLinear.more,
+                      rotuloEmbaixo: 'Mais',
                     ),
                   ],
                 ),

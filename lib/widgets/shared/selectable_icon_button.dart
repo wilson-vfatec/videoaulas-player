@@ -12,6 +12,7 @@ import 'package:fladder/widgets/shared/ensure_visible.dart';
 class SelectableIconButton extends ConsumerStatefulWidget {
   final FutureOr<void>? Function()? onPressed;
   final String? label;
+  final String? rotuloEmbaixo; // videoaulas.online: nome pequeno sob o icone
   final IconData icon;
   final IconData? selectedIcon;
   final bool selected;
@@ -25,6 +26,7 @@ class SelectableIconButton extends ConsumerStatefulWidget {
     required this.icon,
     this.selectedIcon,
     this.label,
+    this.rotuloEmbaixo,
     this.backgroundColor,
     this.iconColor,
     this.refreshOnEnd = true,
@@ -93,10 +95,15 @@ class _SelectableIconButtonState extends ConsumerState<SelectableIconButton> {
                 }
               },
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 10, horizontal: widget.label != null ? 18 : 0),
-          child: Row(
+          padding: EdgeInsets.symmetric(vertical: 10, horizontal: widget.label != null
+                  ? 18
+                  : widget.rotuloEmbaixo != null
+                      ? 12
+                      : 0),
+          child: Flex(
+            direction: widget.rotuloEmbaixo != null ? Axis.vertical : Axis.horizontal,
             mainAxisSize: MainAxisSize.min,
-            spacing: 12,
+            spacing: widget.rotuloEmbaixo != null ? 3 : 12,
             children: [
               AnimatedFadeSize(
                 duration: duration,
@@ -129,6 +136,8 @@ class _SelectableIconButtonState extends ConsumerState<SelectableIconButton> {
                             size: iconSize,
                           ),
               ),
+              if (widget.rotuloEmbaixo != null)
+                Text(widget.rotuloEmbaixo!, style: const TextStyle(fontSize: 11, height: 1.1)),
               if (widget.label != null) ...{
                 Text(
                   widget.label.toString(),

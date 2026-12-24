@@ -214,12 +214,12 @@ extension ItemBaseModelExtensions on ItemBaseModel {
         ItemActionButton(
           action: () => adicionarNaFila(context, ref, this, aSeguir: true),
           icon: const Icon(IconsaxPlusLinear.next),
-          label: const Text('Reproduzir a seguir'),
+          label: const Text('Assistir em seguida'),
         ),
         ItemActionButton(
           action: () => adicionarNaFila(context, ref, this),
           icon: const Icon(IconsaxPlusLinear.task_square),
-          label: const Text('Adicionar à fila'),
+          label: const Text('Adicionar às próximas aulas'),
         ),
         // na lista do dashboard ou dentro da propria fila aberta
         if (filaEntradas.containsKey(id) ||
@@ -228,7 +228,7 @@ extension ItemBaseModelExtensions on ItemBaseModel {
           ItemActionButton(
             action: () => tirarDaFila(context, ref, this),
             icon: const Icon(IconsaxPlusLinear.task_square),
-            label: const Text('Tirar da fila de exibição'),
+            label: const Text('Tirar de Próximas aulas'),
           ),
       ],
       if (!exclude.contains(ItemActions.addToQueue))

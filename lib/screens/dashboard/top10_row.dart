@@ -19,6 +19,7 @@ import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
 import 'package:fladder/screens/materiais/materiais.dart';
 
+// nome gravado no Jellyfin: nao mudar (as filas dos alunos sao achadas por ele); na tela e "Próximas aulas"
 const filaNome = 'Fila de exibição';
 
 /// videoaulas.online: no celular os cartoes numerados ficam menores (cabem ~1,5 por tela em vez de 1)
@@ -64,11 +65,11 @@ Future<void> adicionarNaFila(BuildContext context, WidgetRef ref, ItemBaseModel 
     }
     ref.invalidate(top10Provider);
     if (context.mounted) {
-      FladderSnack.show(aSeguir ? 'Vai reproduzir a seguir: ${item.name}' : 'Adicionado à fila: ${item.name}',
+      FladderSnack.show(aSeguir ? 'Próxima aula: ${item.name}' : 'Adicionada às próximas aulas: ${item.name}',
           context: context);
     }
   } catch (e) {
-    if (context.mounted) FladderSnack.show('Não foi possível adicionar à fila', context: context);
+    if (context.mounted) FladderSnack.show('Não foi possível adicionar às próximas aulas', context: context);
   }
 }
 
@@ -110,14 +111,14 @@ Future<void> tirarDaFila(BuildContext context, WidgetRef ref, ItemBaseModel item
     entrada = (r.body?.items ?? []).firstWhereOrNull((e) => e.id == item.id)?.playlistItemId;
   }
   if (entrada == null) {
-    if (context.mounted) FladderSnack.show('Esta aula não está na fila de exibição', context: context);
+    if (context.mounted) FladderSnack.show('Esta aula não está em Próximas aulas', context: context);
     return;
   }
   await api.api.playlistsPlaylistIdItemsDelete(playlistId: id, entryIds: [entrada]);
   filaEntradas.remove(item.id);
   ref.invalidate(top10Provider); // recarrega e renumera
   if (context.mounted) {
-    FladderSnack.show('Tirado da fila: ${item.name}', context: context);
+    FladderSnack.show('Tirada de Próximas aulas: ${item.name}', context: context);
     // dentro da propria fila: a tela atualiza sem a aula
     if (context.router.currentUrl.contains(id)) context.refreshData();
   }
@@ -191,9 +192,9 @@ class Top10Row extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Fila de exibição', style: Theme.of(context).textTheme.titleLarge),
+            Text('Próximas aulas', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 6),
-            Text('Sua fila está vazia. No menu ⋮ de qualquer aula ou curso, escolha "Adicionar à fila de exibição".',
+            Text('Nenhuma aula por aqui. No menu ⋮ de qualquer aula ou curso, escolha "Adicionar às próximas aulas".',
                 style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
@@ -202,7 +203,7 @@ class Top10Row extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: HorizontalList<ItemBaseModel>(
-        label: 'Fila de exibição',
+        label: 'Próximas aulas',
         items: items,
         height: alturaFileiraVideo(context),
         contentPadding: padding,
@@ -335,7 +336,7 @@ class _Top10Card extends ConsumerWidget {
       thumbW: telaCelular(context) ? _videoCelW : 250,
       thumbH: telaCelular(context) ? _videoCelH : 250 * 9 / 16,
       progresso: item.userData.progress > 0 ? (item.userData.progress / 100).clamp(0.0, 1.0).toDouble() : null,
-      tooltipFechar: naFila ? 'Tirar da fila de exibição' : 'Tirar de Continuar assistindo',
+      tooltipFechar: naFila ? 'Tirar de Próximas aulas' : 'Tirar de Continuar assistindo',
       onFechar: naFila
           ? () => tirarDaFila(context, ref, item)
           : noContinuar

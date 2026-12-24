@@ -16,6 +16,7 @@ class NavigationButton extends ConsumerStatefulWidget {
   final bool navFocusNode;
   final bool horizontal;
   final bool expanded;
+  final bool rotuloEmbaixo; // videoaulas.online: barra de baixo do celular, com o nome sob o icone
   final Function()? onPressed;
   final Function()? onLongPress;
   final Function(TapDownDetails details)? onSecondaryTapDown;
@@ -31,6 +32,7 @@ class NavigationButton extends ConsumerStatefulWidget {
     this.navFocusNode = false,
     this.horizontal = false,
     this.expanded = false,
+    this.rotuloEmbaixo = false,
     this.onPressed,
     this.onLongPress,
     this.onSecondaryTapDown,
@@ -167,6 +169,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                           children: [
                             Row(
                               spacing: 8,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 widget.customIcon ??
                                     Stack(
@@ -187,6 +190,19 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                                   Flexible(child: Text(widget.label!))
                               ],
                             ),
+                            if (widget.rotuloEmbaixo)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 3),
+                                child: Text(
+                                  widget.label ?? '',
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500,
+                                  ),
+                                ),
+                              )
+                            else
                             AnimatedContainer(
                               duration: const Duration(milliseconds: 250),
                               margin: EdgeInsets.only(top: widget.selected ? 4 : 0),

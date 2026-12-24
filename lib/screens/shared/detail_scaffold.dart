@@ -327,7 +327,9 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (item != null) ...[
+                                // videoaulas.online: baixar, opcoes e atualizar so para o administrador
+                                // (o aluno tem o botao "Mais" na propria pagina)
+                                if (item != null && ref.watch(userProvider)?.policy?.isAdministrator == true) ...[
                                   ref.watch(syncedItemProvider(item)).when(
                                         error: (error, stackTrace) => const SizedBox.shrink(),
                                         data: (syncedItem) {
@@ -384,7 +386,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                     },
                                   ),
                                 ],
-                                if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer)
+                                if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer &&
+                                    ref.watch(userProvider)?.policy?.isAdministrator == true)
                                   Tooltip(
                                     message: context.localized.refresh,
                                     child: IconButton(
