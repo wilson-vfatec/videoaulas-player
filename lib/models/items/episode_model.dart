@@ -186,7 +186,7 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
   factory EpisodeModel.fromBaseDto(dto.BaseItemDto item, Ref? ref) {
     if (ref == null) {
       return EpisodeModel(
-        seriesName: item.seriesName,
+        seriesName: item.seriesName == null ? null : nomeAula(item.seriesName!),
         season: item.parentIndexNumber ?? 0,
         episode: item.indexNumber ?? 0,
         episodeEnd: item.indexNumberEnd,
@@ -217,7 +217,7 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
     }
 
     return EpisodeModel(
-      seriesName: item.seriesName,
+      seriesName: item.seriesName == null ? null : nomeAula(item.seriesName!),
       name: nomeAula(item.name ?? ""),
       id: item.id ?? "",
       childCount: item.childCount,

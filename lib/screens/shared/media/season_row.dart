@@ -153,7 +153,9 @@ class SeasonPoster extends ConsumerWidget {
                             child: Padding(
                               padding: const EdgeInsets.all(6),
                               child: Text(
-                                season.userData.unPlayedItemCount.toString(),
+                                season.userData.unPlayedItemCount == 1
+                                    ? 'falta 1'
+                                    : 'faltam ${season.userData.unPlayedItemCount}',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.primary,

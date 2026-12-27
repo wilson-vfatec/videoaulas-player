@@ -89,6 +89,8 @@ class PlexLibraryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // videoaulas.online: no celular a busca e os materiais viram icones, para o nome do curso caber
+    final celular = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
     Widget tab(String label, bool selected, VoidCallback onTap) => InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(6),
@@ -106,7 +108,7 @@ class PlexLibraryHeader extends StatelessWidget {
           ),
         );
     return Padding(
-      padding: EdgeInsetsDirectional.only(start: AdaptiveLayout.of(context).sideBarWidth + 12, end: 24, top: 8, bottom: 8),
+      padding: EdgeInsetsDirectional.only(start: AdaptiveLayout.of(context).sideBarWidth + (celular ? 4 : 12), end: celular ? 8 : 24, top: 8, bottom: 8),
       child: Row(
         children: [
           // videoaulas.online: voltar no titulo da tela do curso (saiu do topo do site)
@@ -118,25 +120,32 @@ class PlexLibraryHeader extends StatelessWidget {
           const SizedBox(width: 4),
           Expanded(
             child: Text(title,
-                maxLines: 1,
+                maxLines: celular ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: cs.onSurface)),
           ),
           if (itemId != null) ...[
             // videoaulas.online: busca so nas aulas deste curso (pedido do usuario em 07/12/2026)
             Consumer(
-              builder: (context, ref, _) => OutlinedButton.icon(
-                onPressed: () async {
+              builder: (context, ref, _) {
+                Future<void> buscar() async {
                   final aula = await showDialog<ItemBaseModel>(
                       context: context, builder: (_) => BuscaNoCurso(parentId: itemId!, titulo: title));
                   if (aula != null && context.mounted) aula.play(context, ref);
-                },
-                icon: const Icon(Icons.search_rounded, size: 20),
-                label: const Text('Buscar no curso'),
-              ),
+                }
+
+                return celular
+                    ? IconButton(
+                        tooltip: 'Buscar no curso', onPressed: buscar, icon: const Icon(Icons.search_rounded))
+                    : OutlinedButton.icon(
+                        onPressed: buscar,
+                        icon: const Icon(Icons.search_rounded, size: 20),
+                        label: const Text('Buscar no curso'),
+                      );
+              },
             ),
-            const SizedBox(width: 8),
-            BotaoMateriais(itemId: itemId!),
+            if (!celular) const SizedBox(width: 8),
+            BotaoMateriais(itemId: itemId!, compacto: celular),
           ],
 
         ],

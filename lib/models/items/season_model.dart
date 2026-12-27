@@ -6,6 +6,7 @@ import 'package:collection/collection.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/util/nome_aula.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/item_base_model.dart';
@@ -53,7 +54,7 @@ class SeasonModel extends ItemBaseModel with SeasonModelMappable {
   });
   factory SeasonModel.fromBaseDto(dto.BaseItemDto item, Ref? ref) {
     return SeasonModel(
-      name: item.name ?? "",
+      name: nomeAula(item.name ?? ""),
       id: item.id ?? "",
       childCount: item.childCount,
       season: item.indexNumber ?? 0,
@@ -69,7 +70,7 @@ class SeasonModel extends ItemBaseModel with SeasonModelMappable {
       seriesId: item.seriesId ?? item.parentId ?? item.id ?? "",
       canDelete: item.canDelete,
       canDownload: item.canDownload,
-      seriesName: item.seriesName ?? "",
+      seriesName: nomeAula(item.seriesName ?? ""),
     );
   }
 
@@ -106,7 +107,7 @@ class SeasonModel extends ItemBaseModel with SeasonModelMappable {
   WatchedState watchedState(AppLocalizations l10n) => userData.played
       ? const Played()
       : userData.unPlayedItemCount != null
-          ? PartiallyPlayed(userData.unPlayedItemCount!.toString())
+          ? faltamAulas(userData.unPlayedItemCount!)
           : const Unplayed();
 
   @override

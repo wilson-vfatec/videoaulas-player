@@ -146,7 +146,8 @@ class UnplayedWatchedOverlay extends StatelessWidget {
                     color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.bold,
                     overflow: TextOverflow.visible,
-                    fontSize: 14,
+                    fontSize: 13,
+                    height: 1.5,
                   ),
                 ),
               Played() => Icon(

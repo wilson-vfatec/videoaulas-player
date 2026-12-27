@@ -2147,6 +2147,11 @@ class _MateriaisScreenState extends ConsumerState<MateriaisScreen> {
                     icon: const Icon(Icons.menu_rounded),
                   ),
                   Expanded(child: Text('Biblioteca de PDFs', style: Theme.of(context).textTheme.headlineSmall)),
+                  IconButton.filledTonal(
+                    tooltip: 'Buscar no portal',
+                    onPressed: () => abrirBuscaGeral(context),
+                    icon: const Icon(Icons.search_rounded),
+                  ),
                 ],
               )
             else
@@ -2435,18 +2440,18 @@ void abrirMaterial(Material_ m, [BuildContext? context, WidgetRef? ref, int? pag
 /// Botao "Materiais (n)" para o topo do modulo/curso: abre os materiais para ler ou baixar.
 class BotaoMateriais extends ConsumerWidget {
   final String itemId;
-  const BotaoMateriais({required this.itemId, super.key});
+  final bool compacto; // so o icone com a quantidade (topo do curso no celular)
+  const BotaoMateriais({required this.itemId, this.compacto = false, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final g = ref.watch(materiaisDoItemProvider(itemId)).value ?? {};
     if (g.isEmpty) return const SizedBox.shrink();
     final total = g.values.fold<int>(0, (a, b) => a + b.length);
-    return FilledButton.tonalIcon(
-      onPressed: () => showDialog(
+    void abrir() => showDialog(
         context: context,
         builder: (c) => Dialog(
-          insetPadding: const EdgeInsets.all(32),
+          insetPadding: EdgeInsets.all(compacto ? 12 : 32),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000, maxHeight: 700),
             child: Column(
@@ -2468,7 +2473,16 @@ class BotaoMateriais extends ConsumerWidget {
             ),
           ),
         ),
-      ),
+      );
+    if (compacto) {
+      return IconButton(
+        tooltip: 'Materiais ($total)',
+        onPressed: abrir,
+        icon: Badge(label: Text('$total'), child: const Icon(Icons.library_books_outlined)),
+      );
+    }
+    return FilledButton.tonalIcon(
+      onPressed: abrir,
       icon: const Icon(Icons.library_books_outlined, size: 18),
       label: Text('Materiais ($total)'),
     );

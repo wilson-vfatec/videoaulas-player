@@ -134,7 +134,11 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         resizeToAvoidBottomInset: false,
         extendBody: true,
         floatingActionButton:
-            !showAudioFullScreen && AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single && isHomeScreen
+            !showAudioFullScreen && AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single &&
+                    isHomeScreen &&
+                    // videoaulas.online: nestas telas a busca fica no topo
+                    currentLocation != DashboardRoute.name &&
+                    currentLocation != LibraryRoute.name
                 ? widget.destinations.elementAtOrNull(currentIndex)?.floatingActionButton?.normal
                 : null,
         drawer: drawer != null ? DrawerBackGesture(child: drawer) : null,

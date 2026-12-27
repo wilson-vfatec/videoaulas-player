@@ -15,3 +15,10 @@ final class PartiallyPlayed extends WatchedState {
 
   const PartiallyPlayed(this.label);
 }
+
+/// videoaulas.online: quantas aulas do modulo faltam assistir ("falta 1", "faltam 12").
+WatchedState faltamAulas(int quantas) => switch (quantas) {
+      <= 0 => const Unplayed(),
+      1 => const PartiallyPlayed('falta 1'),
+      _ => PartiallyPlayed('faltam $quantas'),
+    };

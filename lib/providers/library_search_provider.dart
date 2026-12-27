@@ -14,6 +14,7 @@ import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/collection_types.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/folder_model.dart';
+import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/photo_queue_source.dart';
 import 'package:fladder/models/items/photos_model.dart';
@@ -129,6 +130,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
             viewModel: viewModel,
             startIndex: lastIndices,
             limit: pageSize ~/ state.views.included.length,
+            bruto: true,
           );
 
           if (libraryItems != null) {
@@ -139,7 +141,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         }).nonNulls,
       );
 
-      List<ItemBaseModel> newPosters = results.nonNulls.expand((element) => element.items).toList();
+      List<ItemBaseModel> newPosters = results.nonNulls.expand((element) => element.items).where(_temAula).toList();
       if (state.views.included.length > 1) {
         if (state.filters.sortingOption == SortingOptions.random) {
           newPosters = newPosters.random();
@@ -175,6 +177,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
                   id: folder.id,
                   startIndex: lastIndices,
                   limit: pageSize ~/ state.folderOverwrite.length,
+                  bruto: true,
                 );
 
           if (libraryItems != null) {
@@ -185,7 +188,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         }).nonNulls,
       );
 
-      List<ItemBaseModel> newPosters = results.nonNulls.expand((element) => element.items).toList();
+      List<ItemBaseModel> newPosters = results.nonNulls.expand((element) => element.items).where(_temAula).toList();
       if (state.folderOverwrite.length > 1) {
         if (state.filters.sortingOption == SortingOptions.random) {
           newPosters = newPosters.random();
@@ -339,6 +342,15 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     return response.body?.items?.map((e) => int.tryParse(e.name.toString())).whereType<int>().toList() ?? [];
   }
 
+  /// videoaulas: subcolecao sem videos (ex.: "00 Questoes por video", so PDFs) nao aparece na grade.
+  /// Modulo (serie) sem nenhuma aula: o Jellyfin nao gera capa e nao conta nada a assistir - os PDFs dele
+  /// continuam no botao Materiais do curso e na aba PDFs.
+  static bool _temAula(ItemBaseModel e) => switch (e) {
+        FolderModel() => e.childCount != 0,
+        SeriesModel() => e.images?.primary != null || (e.userData.unPlayedItemCount ?? 0) > 0,
+        _ => true,
+      };
+
   Future<ServerQueryResult?> _loadLibrary(
       {ViewModel? viewModel,
       bool? recursive,
@@ -346,7 +358,8 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       String? id,
       int? limit,
       int? startIndex,
-      String? searchTerm}) async {
+      String? searchTerm,
+      bool bruto = false}) async {
     final searchString = searchTerm ?? (state.filters.searchQuery.isNotEmpty ? state.filters.searchQuery : null);
     final response = await api.itemsGet(
       parentId: viewModel?.id ?? id,
@@ -382,8 +395,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     );
     final corpo = response.body;
     if (corpo == null) return null;
-    // videoaulas: subcolecao sem videos (ex.: "00 Questoes por video", so PDFs) nao aparece na grade
-    final itens = corpo.items.where((e) => !(e is FolderModel && e.childCount == 0)).toList();
+    // bruto: a paginacao conta os itens do servidor; quem chama tira os sem aula na hora de mostrar
+    if (bruto) return corpo;
+    final itens = corpo.items.where(_temAula).toList();
     if (itens.length == corpo.items.length) return corpo;
     return ServerQueryResult(
       items: itens,
@@ -647,7 +661,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         }).nonNulls,
       );
 
-      List<ItemBaseModel> newPosters = results.nonNulls.expand((element) => element.items).toList();
+      List<ItemBaseModel> newPosters = results.nonNulls.expand((element) => element.items).where(_temAula).toList();
       if (state.views.included.length > 1) {
         if (shuffle || state.filters.sortingOption == SortingOptions.random) {
           newPosters = newPosters.random();

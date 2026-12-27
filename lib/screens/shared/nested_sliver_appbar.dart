@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/screens/materiais/materiais.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
 
 class NestedSliverAppBar extends ConsumerWidget {
@@ -56,6 +57,17 @@ class NestedSliverAppBar extends ConsumerWidget {
                     ),
                   ),
                   const Spacer(),
+                  // videoaulas.online: a lupa ficava flutuando por cima das capas
+                  AspectRatio(
+                    aspectRatio: 1.0,
+                    child: IconButton.filledTonal(
+                      tooltip: 'Buscar',
+                      style: buttonStyle,
+                      onPressed: () => abrirBuscaGeral(context),
+                      icon: const Icon(IconsaxPlusLinear.search_normal_1),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ),
                   const SettingsUserIcon()
                 ],
               ),

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/util/nome_aula.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/item_base_model.dart';
@@ -96,7 +97,7 @@ class SeriesModel extends ItemBaseModel with SeriesModelMappable {
   WatchedState watchedState(AppLocalizations l10n) => userData.played
       ? const Played()
       : userData.unPlayedItemCount != null
-          ? PartiallyPlayed(userData.unPlayedItemCount!.toString())
+          ? faltamAulas(userData.unPlayedItemCount!)
           : const Unplayed();
 
   @override
@@ -105,7 +106,7 @@ class SeriesModel extends ItemBaseModel with SeriesModelMappable {
   factory SeriesModel.fromBaseDto(dto.BaseItemDto item, Ref? ref) {
     if (ref == null) {
       return SeriesModel(
-        name: item.name ?? "",
+        name: nomeAula(item.name ?? ""),
         id: item.id ?? "",
         childCount: item.childCount,
         overview: OverviewModel(
@@ -132,7 +133,7 @@ class SeriesModel extends ItemBaseModel with SeriesModelMappable {
     }
 
     return SeriesModel(
-      name: item.name ?? "",
+      name: nomeAula(item.name ?? ""),
       id: item.id ?? "",
       childCount: item.childCount,
       overview: OverviewModel.fromBaseItemDto(item, ref),
