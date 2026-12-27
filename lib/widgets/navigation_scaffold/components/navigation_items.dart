@@ -8,6 +8,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/screens/materiais/progresso_cursos.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/playlist_model.dart';
@@ -375,6 +376,7 @@ class ViewNavigationItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final progresso = ref.watch(progressoCursosProvider.select((v) => v.value?[view.id]));
     final routerUrl = context.router.currentUrl;
     final selected = routerUrl.contains("parentId=${view.id}&") && !routerUrl.contains("filter");
 
@@ -441,6 +443,17 @@ class ViewNavigationItem extends ConsumerWidget {
           ),
         ),
         customIcon: usePostersForLibrary ? view.createIcon(context, selected: selected) : null,
+        // videoaulas.online: aulas concluidas / total, nos cursos ja comecados
+        badge: shouldExpand && progresso != null && progresso.$1 > 0
+            ? Tooltip(
+                message: '${progresso.$1} de ${progresso.$2} aulas concluídas',
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Text('${progresso.$1}/${progresso.$2}',
+                      style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary)),
+                ),
+              )
+            : null,
         trailing: actions,
       ),
     );

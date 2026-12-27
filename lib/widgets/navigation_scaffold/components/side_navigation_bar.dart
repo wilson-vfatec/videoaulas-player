@@ -6,6 +6,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/screens/materiais/anotacoes.dart';
 import 'package:fladder/screens/materiais/materiais.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
@@ -248,6 +249,11 @@ class _PlexTopBar extends StatelessWidget {
           const SizedBox(width: 20),
           SizedBox(width: (width * 0.34).clamp(200.0, 480.0), child: _PlexSearchPill(fallback: searchFallback)),
           const Spacer(),
+          IconButton(
+            tooltip: 'Minhas anotações',
+            onPressed: () => abrirMinhasAnotacoes(context),
+            icon: Icon(Icons.edit_note_rounded, color: cs.onSurface, size: 28),
+          ),
           // videoaulas.online: configuracoes (engrenagem) e usuario no canto superior direito
           IconButton(
             tooltip: context.localized.settings,

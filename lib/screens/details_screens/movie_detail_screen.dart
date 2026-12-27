@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:fladder/screens/library_search/widgets/plex_library_home.dart';
+import 'package:fladder/screens/materiais/anotacoes.dart';
 import 'package:fladder/screens/materiais/materiais.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -202,6 +203,13 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
               Padding( // videoaulas.online: materiais da aula
                 padding: padding,
                 child: Align(alignment: Alignment.centerLeft, child: BotaoMateriais(itemId: details.id)),
+              ),
+              Padding( // videoaulas.online: anotacoes do aluno nesta aula
+                padding: padding,
+                child: ListaAnotacoes(
+                  item: details.id,
+                  aoAbrir: (a) => details.play(detailsContext, ref, startPosition: Duration(seconds: a.seg)),
+                ),
               ),
               AulasDoCursoRow(itemId: details.id, padding: padding),
               if (false && details.related.isNotEmpty) // videoaulas.online: sem "Relacionados"

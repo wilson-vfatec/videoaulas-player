@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:fladder/screens/materiais/anotacoes.dart';
 import 'package:fladder/screens/materiais/materiais.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -183,6 +184,13 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
               Padding( // videoaulas.online: materiais da aula
                 padding: padding,
                 child: Align(alignment: Alignment.centerLeft, child: BotaoMateriais(itemId: episodeDetails.id)),
+              ),
+              Padding( // videoaulas.online: anotacoes do aluno nesta aula
+                padding: padding,
+                child: ListaAnotacoes(
+                  item: episodeDetails.id,
+                  aoAbrir: (a) => episodeDetails.play(detailsContext, ref, startPosition: Duration(seconds: a.seg)),
+                ),
               ),
               if (episodeDetails.overview.summary.isNotEmpty == true)
                 ExpandingText(

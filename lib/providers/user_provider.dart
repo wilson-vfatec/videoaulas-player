@@ -4,6 +4,7 @@ import 'package:chopper/chopper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:fladder/screens/materiais/progresso_cursos.dart';
 import 'package:fladder/jellyfin/enum_models.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as enums;
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
@@ -212,6 +213,7 @@ class User extends _$User {
         : api.usersUserIdPlayedItemsItemIdDelete(
             itemId: itemId,
           ));
+    ref.invalidate(progressoCursosProvider); // videoaulas.online: "12 de 58 aulas" nas listas de cursos
     return Response(response.base, UserData.fromDto(response.body));
   }
 

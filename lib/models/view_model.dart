@@ -231,8 +231,10 @@ class ViewModel {
     Widget? customIcon,
     IconData? selectedIcon,
     IconData? icon,
+    Widget? badge,
   }) {
     return NavigationButton(
+      badge: badge,
       label: label ?? name,
       selected: selected,
       onPressed: action,

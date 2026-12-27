@@ -27,6 +27,7 @@ import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
+import 'package:fladder/screens/materiais/anotacoes.dart';
 import 'package:fladder/screens/shared/default_title_bar.dart';
 import 'package:fladder/screens/shared/media/components/item_logo.dart';
 import 'package:fladder/screens/video_player/components/video_playback_information.dart';
@@ -518,6 +519,16 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                         IconButton(
                             onPressed: () => showVideoPlayerOptions(context, () => minimizePlayer(context)),
                             icon: const Icon(IconsaxPlusLinear.more)),
+                        // videoaulas.online: anotacao no ponto atual da aula
+                        Flexible(
+                          child: TextButton.icon(
+                            onPressed: _anotar,
+                            style: TextButton.styleFrom(
+                                foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                            icon: const Icon(Icons.edit_note_rounded, size: 26),
+                            label: const Text('Anotar', maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                        ),
                         if (pipPlatformSupported && MediaQuery.orientationOf(context) == Orientation.landscape)
                           IconButton(
                             tooltip: context.localized.pictureInPictureTitle,
@@ -1154,6 +1165,18 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
   }
 
   void resetTimer() => timer.reset();
+
+  /// videoaulas.online: pausa a aula enquanto o aluno escreve e continua ao fechar a janela
+  Future<void> _anotar() async {
+    final item = ref.read(playBackModel)?.item;
+    if (item == null) return;
+    final player = ref.read(videoPlayerProvider);
+    final estado = ref.read(mediaPlaybackProvider);
+    if (estado.playing) await player.pause();
+    if (!mounted) return;
+    await abrirAnotacoes(context, item: item.id, posicao: estado.position, irPara: player.seek);
+    if (mounted && estado.playing) await player.play();
+  }
 
   Future<void> closePlayer() async {
     // videoaulas.online: pega o Navigator ANTES de parar - o stop() reconstroi a tela do player e descarta

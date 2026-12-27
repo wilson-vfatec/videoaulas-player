@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/views_provider.dart';
+import 'package:fladder/screens/materiais/anotacoes.dart';
 import 'package:fladder/screens/materiais/materiais.dart';
+import 'package:fladder/screens/materiais/progresso_cursos.dart';
 
 /// videoaulas.online: botao "Videoaulas" da barra de baixo do celular. Antes os cursos so apareciam
 /// abrindo o menu lateral. Lista os cursos por materia, na mesma ordem dos grupos do menu.
@@ -79,6 +81,11 @@ class _VideoaulasScreenState extends ConsumerState<VideoaulasScreen> {
         title: const Text('Videoaulas'),
         actions: [
           IconButton(
+            tooltip: 'Minhas anotações',
+            icon: const Icon(Icons.edit_note_rounded),
+            onPressed: () => abrirMinhasAnotacoes(context),
+          ),
+          IconButton(
             tooltip: 'Pesquisar aulas e PDFs',
             icon: const Icon(Icons.search_rounded),
             onPressed: () => abrirBuscaGeral(context),
@@ -134,6 +141,7 @@ class _VideoaulasScreenState extends ConsumerState<VideoaulasScreen> {
 
   Widget _linha(_Curso c) {
     final cs = Theme.of(context).colorScheme;
+    final (feitas, total) = ref.watch(progressoCursosProvider).value?[c.view.id] ?? (0, 0);
     return InkWell(
       onTap: () {
         Navigator.of(context).pop();
@@ -171,6 +179,24 @@ class _VideoaulasScreenState extends ConsumerState<VideoaulasScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                  if (total > 0)
+                    Text(
+                        feitas == 0
+                            ? (total == 1 ? '1 aula' : '$total aulas')
+                            : feitas >= total
+                                ? 'Curso concluído'
+                                : '$feitas de $total aulas',
+                        style: TextStyle(fontSize: 12, color: feitas > 0 ? cs.primary : cs.onSurfaceVariant)),
+                  if (feitas > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: LinearProgressIndicator(
+                        value: feitas / total,
+                        minHeight: 4,
+                        borderRadius: BorderRadius.circular(2),
+                        backgroundColor: cs.surfaceContainerHighest,
+                      ),
+                    ),
                 ],
               ),
             ),
